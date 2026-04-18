@@ -1,9 +1,9 @@
+import { UnauthorizedError } from "@yzay-network/common/errors";
 import jwt from "jsonwebtoken";
 
 import { IdentityAdapter } from "./IdentityAdapter.js";
 import { SessionValidator } from "./SessionValidator.js";
 
-import { AuthenticationError } from "#shared/errors/AuthenticationError.js";
 import { Actor } from "#shared/types/Actor.js";
 
 interface LegacyJwtPayload {
@@ -33,7 +33,7 @@ export class JwtIdentityAdapter implements IdentityAdapter {
 
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
-      throw new AuthenticationError("Authorization header must use Bearer token");
+      throw new UnauthorizedError("Authorization header must use Bearer token");
     }
 
     return this.verify(match[1].trim());
@@ -55,7 +55,7 @@ export class JwtIdentityAdapter implements IdentityAdapter {
       }) as LegacyJwtPayload;
 
       if (!payload.user?.userId || !payload.user.login || payload.user.sId === undefined) {
-        throw new AuthenticationError("JWT payload does not contain legacy-compatible user data");
+        throw new UnauthorizedError("JWT payload does not contain legacy-compatible user data");
       }
 
       const userId = String(payload.user.userId);
@@ -64,7 +64,7 @@ export class JwtIdentityAdapter implements IdentityAdapter {
       if (this.sessionValidator) {
         const isValid = await this.sessionValidator.validateSession(token, userId, sessionIndex);
         if (!isValid) {
-          throw new AuthenticationError("JWT session is not valid in legacy/core");
+          throw new UnauthorizedError("JWT session is not valid in legacy/core");
         }
       }
 
@@ -76,11 +76,11 @@ export class JwtIdentityAdapter implements IdentityAdapter {
         sessionIndex
       };
     } catch (error) {
-      if (error instanceof AuthenticationError) {
+      if (error instanceof UnauthorizedError) {
         throw error;
       }
 
-      throw new AuthenticationError("Invalid or expired JWT token");
+      throw new UnauthorizedError("Invalid or expired JWT token");
     }
   }
 }

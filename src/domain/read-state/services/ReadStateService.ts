@@ -1,3 +1,5 @@
+import { ValidationError } from "@yzay-network/common/errors";
+
 import { ConversationMemberRepository } from "../../conversations/repositories/ConversationMemberRepository.js";
 import { ConversationService } from "../../conversations/services/ConversationService.js";
 import { MessageRepository } from "../../messages/repositories/MessageRepository.js";
@@ -5,7 +7,6 @@ import { ReadState } from "../entities/ReadState.js";
 import { ReadStateRepository } from "../repositories/ReadStateRepository.js";
 
 import { EventBus } from "#integrations/events/EventBus.js";
-import { ValidationError } from "#shared/errors/ValidationError.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 

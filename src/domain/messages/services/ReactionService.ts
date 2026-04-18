@@ -1,3 +1,5 @@
+import { NotFoundError, ValidationError } from "@yzay-network/common/errors";
+
 import { ConversationService } from "../../conversations/services/ConversationService.js";
 import { MessageReaction } from "../entities/MessageReaction.js";
 import { MessageReactionRepository } from "../repositories/MessageReactionRepository.js";
@@ -5,8 +7,6 @@ import { MessageRepository } from "../repositories/MessageRepository.js";
 
 import { EventBus } from "#integrations/events/EventBus.js";
 import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
-import { NotFoundError } from "#shared/errors/NotFoundError.js";
-import { ValidationError } from "#shared/errors/ValidationError.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";

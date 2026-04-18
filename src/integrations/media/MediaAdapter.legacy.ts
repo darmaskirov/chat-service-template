@@ -1,7 +1,7 @@
+import { ValidationError } from "@yzay-network/common/errors";
+
 import { MediaAdapter, MediaAttachment, MediaUploadRequest, MediaUploadTicket } from "./MediaAdapter.js";
 import { LegacyCoreClient } from "../legacy/LegacyCoreClient.js";
-
-import { ValidationError } from "#shared/errors/ValidationError.js";
 
 export class LegacyMediaAdapter implements MediaAdapter {
   constructor(private readonly legacyCoreClient: LegacyCoreClient) {}

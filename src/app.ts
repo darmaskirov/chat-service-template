@@ -248,7 +248,7 @@ export async function createApplication(
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",
-      service: "backend-chat-microservice",
+      service: "yzay-network-chats",
       graphqlPath: appEnv.graphqlPath,
       wsPath: appEnv.wsPath
     });

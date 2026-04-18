@@ -1,3 +1,5 @@
+import { NotFoundError, ValidationError } from "@yzay-network/common/errors";
+
 import { Conversation } from "../../conversations/entities/Conversation.js";
 import { ConversationMemberRepository } from "../../conversations/repositories/ConversationMemberRepository.js";
 import { ConversationRepository } from "../../conversations/repositories/ConversationRepository.js";
@@ -12,8 +14,6 @@ import { EventBus } from "#integrations/events/EventBus.js";
 import { MediaAdapter, MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
 import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
-import { NotFoundError } from "#shared/errors/NotFoundError.js";
-import { ValidationError } from "#shared/errors/ValidationError.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";

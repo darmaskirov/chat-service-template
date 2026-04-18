@@ -1,10 +1,10 @@
-import { GraphQLContext } from "../context/GraphQLContext.js";
+import { UnauthorizedError } from "@yzay-network/common/errors";
 
-import { AuthenticationError } from "#shared/errors/AuthenticationError.js";
+import { GraphQLContext } from "../context/GraphQLContext.js";
 
 function requireActor(context: GraphQLContext) {
   if (!context.actor) {
-    throw new AuthenticationError();
+    throw new UnauthorizedError();
   }
 
   return context.actor;

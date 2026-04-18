@@ -1,3 +1,5 @@
+import { NotFoundError, PermissionError, ValidationError } from "@yzay-network/common/errors";
+
 import { MessageRepository } from "../../messages/repositories/MessageRepository.js";
 import { ReadStateRepository } from "../../read-state/repositories/ReadStateRepository.js";
 import { Conversation } from "../entities/Conversation.js";
@@ -16,9 +18,6 @@ import { UserProfileAdapter } from "#integrations/users/UserProfileAdapter.js";
 import {
   publicationPolicyContract
 } from "#shared/contracts/PublicationPolicyContract.js";
-import { AuthorizationError } from "#shared/errors/AuthorizationError.js";
-import { NotFoundError } from "#shared/errors/NotFoundError.js";
-import { ValidationError } from "#shared/errors/ValidationError.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";
@@ -301,7 +300,7 @@ export class ConversationService {
   async assertConversationMember(conversationId: string, actor: Actor): Promise<void> {
     const isMember = await this.memberRepository.isActiveMember(conversationId, actor.userId);
     if (!isMember) {
-      throw new AuthorizationError("actor is not a conversation member");
+      throw new PermissionError("actor is not a conversation member");
     }
   }
 
@@ -359,7 +358,7 @@ export class ConversationService {
 
     const member = await this.memberRepository.findMember(conversation.id, userId);
     if (!member) {
-      throw new AuthorizationError("actor is not a conversation member");
+      throw new PermissionError("actor is not a conversation member");
     }
 
     return member;
@@ -368,7 +367,7 @@ export class ConversationService {
   private async requireGroupOwner(conversation: Conversation, userId: string): Promise<ConversationMember> {
     const member = await this.requireGroupMember(conversation, userId);
     if (member.role !== "owner") {
-      throw new AuthorizationError("group owner permissions required");
+      throw new PermissionError("group owner permissions required");
     }
 
     return member;
@@ -383,7 +382,7 @@ export class ConversationService {
   ): Promise<void> {
     if (conversation.source.type !== "publication") {
       if (!isMember) {
-        throw new AuthorizationError("actor is not a conversation member");
+        throw new PermissionError("actor is not a conversation member");
       }
 
       return;
@@ -396,24 +395,24 @@ export class ConversationService {
 
     const policy = await this.publicationAdapter.getPublicationConversationPolicy(publicationId);
     if (!policy) {
-      throw new AuthorizationError("publication policy is unavailable for the conversation");
+      throw new PermissionError("publication policy is unavailable for the conversation");
     }
 
     const runtimeRule = publicationPolicyContract.runtimeRules[operation];
     if (runtimeRule.deniesWhenArchived && policy.isArchived) {
-      throw new AuthorizationError("publication conversation is archived");
+      throw new PermissionError("publication conversation is archived");
     }
 
     if (policy.access === "disabled") {
-      throw new AuthorizationError("publication conversation is disabled");
+      throw new PermissionError("publication conversation is disabled");
     }
 
     if (operation === "read" && !policy.canRead) {
-      throw new AuthorizationError("publication conversation read is denied");
+      throw new PermissionError("publication conversation read is denied");
     }
 
     if (operation === "post" && !policy.canPost) {
-      throw new AuthorizationError("publication conversation posting is denied");
+      throw new PermissionError("publication conversation posting is denied");
     }
 
     if (isMember) {
@@ -421,7 +420,7 @@ export class ConversationService {
     }
 
     if (runtimeRule.requiresMembership) {
-      throw new AuthorizationError("actor is not a conversation member");
+      throw new PermissionError("actor is not a conversation member");
     }
 
     const isAudienceMember =
@@ -434,7 +433,7 @@ export class ConversationService {
       policy.access === "public_read";
 
     if (!isAudienceMember && !isPublicRead) {
-      throw new AuthorizationError("actor is not allowed by publication audience policy");
+      throw new PermissionError("actor is not allowed by publication audience policy");
     }
   }
 

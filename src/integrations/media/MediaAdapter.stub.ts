@@ -1,6 +1,6 @@
-import { MediaAdapter, MediaAttachment, MediaUploadRequest, MediaUploadTicket } from "./MediaAdapter.js";
+import { ValidationError } from "@yzay-network/common/errors";
 
-import { ValidationError } from "#shared/errors/ValidationError.js";
+import { MediaAdapter, MediaAttachment, MediaUploadRequest, MediaUploadTicket } from "./MediaAdapter.js";
 
 export class MediaAdapterStub implements MediaAdapter {
   async normalizeAttachments(_actorId: string, input: MediaAttachment[] | undefined): Promise<MediaAttachment[]> {

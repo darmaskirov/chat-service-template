@@ -33,12 +33,12 @@ async function bootstrap(): Promise<void> {
 
   httpServer.listen(env.port, env.host, () => {
     logger.info(
-      `backend-chat-microservice listening on http://${env.host}:${env.port} (GraphQL: ${env.graphqlPath}, WS: ${env.wsPath})`
+      `yzay-network-chats listening on http://${env.host}:${env.port} (GraphQL: ${env.graphqlPath}, WS: ${env.wsPath})`
     );
   });
 }
 
 bootstrap().catch((error) => {
-  logger.error("Failed to bootstrap backend-chat-microservice", error);
+  logger.error("Failed to bootstrap yzay-network-chats", error);
   process.exit(1);
 });
