@@ -1,7 +1,7 @@
-# backend-chat-microservice
+# yzay-network-chats
 
-Client-facing short status: [CLIENT_STATUS.md](/home/darmasoff/newproject/backend-chat-microservice/CLIENT_STATUS.md)
-Client-facing handoff summary: [HANDOFF.md](/home/darmasoff/newproject/backend-chat-microservice/HANDOFF.md)
+Client-facing short status: [CLIENT_STATUS.md](/home/darmasoff/newproject/yzay-network-chats/CLIENT_STATUS.md)
+Client-facing handoff summary: [HANDOFF.md](/home/darmasoff/newproject/yzay-network-chats/HANDOFF.md)
 
 Standalone chat backend microservice for MVP chat ownership:
 
@@ -123,7 +123,7 @@ HOST=127.0.0.1
 PORT=4100
 GRAPHQL_PATH=/graphql
 WS_PATH=/ws
-MONGODB_URI=mongodb://localhost:27017/backend-chat-microservice
+MONGODB_URI=mongodb://localhost:27017/yzay-network-chats
 REDIS_URL=redis://localhost:6379
 LOG_LEVEL=debug
 JWT_SECRET=change-me
@@ -153,7 +153,7 @@ GRPC_METHOD_NAME=NotifyChatEvent
 If you use the bundled Docker smoke Mongo instead of a local Mongo instance, use:
 
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27018/backend-chat-microservice
+MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats
 ```
 
 To enable Redis pub/sub fan-out locally:
@@ -161,7 +161,7 @@ To enable Redis pub/sub fan-out locally:
 ```env
 REDIS_ENABLED=true
 REDIS_URL=redis://127.0.0.1:6380
-REDIS_CHANNEL_PREFIX=backend-chat-microservice
+REDIS_CHANNEL_PREFIX=yzay-network-chats
 ```
 
 ## JWT Shape
@@ -189,11 +189,11 @@ Notes:
 
 The service now uses practical adapter-first legacy-compatible integrations:
 
-- `src/integrations/social/SocialGraphAdapter.legacy.ts`
-- `src/integrations/users/UserProfileAdapter.legacy.ts`
-- `src/integrations/legacy/LegacyCoreClient.ts`
-- `src/integrations/notifications/NotificationAdapter.legacy.ts`
-- `src/integrations/media/MediaAdapter.legacy.ts`
+- `src/infrastructure/integrations/social/SocialGraphAdapter.legacy.ts`
+- `src/infrastructure/integrations/users/UserProfileAdapter.legacy.ts`
+- `src/infrastructure/integrations/legacy/LegacyCoreClient.ts`
+- `src/infrastructure/integrations/notifications/NotificationAdapter.legacy.ts`
+- `src/infrastructure/integrations/media/MediaAdapter.legacy.ts`
 
 Expected upstream endpoints:
 
@@ -279,7 +279,8 @@ Current enforcement semantics:
 - `access="public_read"` allows read/list/join for authenticated outsiders
 - `access="publication_audience"` allows read/list/join for actors present in `audienceUserIds`
 - outsider write remains blocked until membership sync rules are finalized
-- `public_read` and `publication_audience` are stored as contract metadata now, but they do not yet widen access beyond current membership
+- `public_read` widens read/list/join access for authenticated outsiders
+- `publication_audience` widens read/list/join access for actors present in `audienceUserIds`
 
 ## Local Run
 
@@ -571,15 +572,15 @@ Still intentionally stubbed:
 
 ## Integration Seams
 
-- `src/integrations/auth/IdentityAdapter.jwt.ts`
+- `src/infrastructure/integrations/auth/IdentityAdapter.jwt.ts`
   Best-effort legacy-compatible JWT verification with TODO for remote session validation.
-- `src/integrations/social/SocialGraphAdapter.legacy.ts`
+- `src/infrastructure/integrations/social/SocialGraphAdapter.legacy.ts`
   HTTP-based social/privacy access seam with best-effort fallback and strict-mode envs.
-- `src/integrations/users/UserProfileAdapter.legacy.ts`
+- `src/infrastructure/integrations/users/UserProfileAdapter.legacy.ts`
   HTTP-based compact profile lookup with best-effort fallback and strict-mode envs.
-- `src/integrations/notifications/NotificationAdapter.stub.ts`
-  Placeholder for future push publish.
-- `src/integrations/media/MediaAdapter.stub.ts`
+- `src/infrastructure/integrations/notifications/NotificationAdapter.legacy.ts`
+  HTTP-based notification publish seam with disabled fallback when not configured.
+- `src/infrastructure/integrations/media/MediaAdapter.stub.ts`
   Local fallback normalizer for attachment refs.
 
 ## Next Best Vertical Steps

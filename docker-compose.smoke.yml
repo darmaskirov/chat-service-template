@@ -1,14 +1,14 @@
 services:
   mongo:
     image: mongo:7
-    container_name: backend-chat-microservice-smoke-mongo
+    container_name: yzay-network-chats-smoke-mongo
     ports:
       - "27018:27017"
     restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-    container_name: backend-chat-microservice-smoke-redis
+    container_name: yzay-network-chats-smoke-redis
     ports:
       - "6380:6379"
     restart: unless-stopped

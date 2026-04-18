@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`backend-chat-microservice` is a standalone backend service for chat ownership in the new project.
+`yzay-network-chats` is a standalone backend service for chat ownership in the new project.
 
 This service is responsible for:
 
@@ -294,10 +294,10 @@ HOST=127.0.0.1
 PORT=4100
 GRAPHQL_PATH=/graphql
 WS_PATH=/ws
-MONGODB_URI=mongodb://localhost:27017/backend-chat-microservice
+MONGODB_URI=mongodb://localhost:27017/yzay-network-chats
 REDIS_ENABLED=false
 REDIS_URL=redis://localhost:6379
-REDIS_CHANNEL_PREFIX=backend-chat-microservice
+REDIS_CHANNEL_PREFIX=yzay-network-chats
 JWT_SECRET=change-me
 JWT_AUDIENCE=youzayou-client
 JWT_ISSUER=youzayoubackend-main
@@ -333,7 +333,7 @@ npm run smoke:mongo:up
 Run the full smoke verification:
 
 ```bash
-REDIS_ENABLED=true REDIS_URL=redis://127.0.0.1:6380 MONGODB_URI=mongodb://127.0.0.1:27018/backend-chat-microservice-smoke npm run smoke
+REDIS_ENABLED=true REDIS_URL=redis://127.0.0.1:6380 MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats npm run smoke
 ```
 
 Stop local Mongo + Redis:
