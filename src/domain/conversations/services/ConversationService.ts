@@ -12,9 +12,9 @@ import {
   DeleteConversationResult,
   GroupMembershipMutationResult
 } from "#domain/conversations/contracts/ConversationDtos.js";
-import { PublicationAdapter } from "#integrations/publications/PublicationAdapter.js";
-import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
-import { UserProfileAdapter } from "#integrations/users/UserProfileAdapter.js";
+import { PublicationAdapter } from "#infra/integrations/publications/PublicationAdapter.js";
+import { SocialGraphAdapter } from "#infra/integrations/social/SocialGraphAdapter.js";
+import { UserProfileAdapter } from "#infra/integrations/users/UserProfileAdapter.js";
 import {
   publicationPolicyContract
 } from "#shared/contracts/PublicationPolicyContract.js";

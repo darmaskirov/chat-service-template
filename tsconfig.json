@@ -12,7 +12,6 @@
       "#domain/*": ["src/domain/*"],
       "#graphql/*": ["src/graphql/*"],
       "#infra/*": ["src/infrastructure/*"],
-      "#integrations/*": ["src/integrations/*"],
       "#shared/*": ["src/shared/*"],
       "#ws/*": ["src/ws/*"]
     }

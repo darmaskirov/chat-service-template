@@ -9,7 +9,6 @@
     "#domain/*": "./dist/domain/*",
     "#graphql/*": "./dist/graphql/*",
     "#infra/*": "./dist/infrastructure/*",
-    "#integrations/*": "./dist/integrations/*",
     "#shared/*": "./dist/shared/*",
     "#ws/*": "./dist/ws/*"
   },

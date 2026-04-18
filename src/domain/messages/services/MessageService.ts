@@ -10,10 +10,10 @@ import { Message } from "../entities/Message.js";
 import { MessageRepository } from "../repositories/MessageRepository.js";
 
 import { MessageHistoryPage } from "#domain/messages/contracts/MessageDtos.js";
-import { EventBus } from "#integrations/events/EventBus.js";
-import { MediaAdapter, MediaAttachment } from "#integrations/media/MediaAdapter.js";
-import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
-import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
+import { EventBus } from "#infra/integrations/events/EventBus.js";
+import { MediaAdapter, MediaAttachment } from "#infra/integrations/media/MediaAdapter.js";
+import { NotificationAdapter } from "#infra/integrations/notifications/NotificationAdapter.js";
+import { SocialGraphAdapter } from "#infra/integrations/social/SocialGraphAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";
