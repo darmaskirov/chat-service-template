@@ -1,0 +1,21 @@
+{
+  "extends": "@yzay-network/common/tsconfig",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": false,
+    "verbatimModuleSyntax": false,
+    "paths": {
+      "#application/*": ["src/application/*"],
+      "#config/*": ["src/config/*"],
+      "#domain/*": ["src/domain/*"],
+      "#graphql/*": ["src/graphql/*"],
+      "#infra/*": ["src/infrastructure/*"],
+      "#integrations/*": ["src/integrations/*"],
+      "#shared/*": ["src/shared/*"],
+      "#ws/*": ["src/ws/*"]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -1,0 +1,11 @@
+import { ConversationService } from "#domain/conversations/services/ConversationService.js";
+import { ConversationSummary } from "#shared/contracts/ChatDtos.js";
+import { Actor } from "#shared/types/Actor.js";
+
+export class ListConversationsUseCase {
+  constructor(private readonly conversationService: ConversationService) {}
+
+  async execute(actor: Actor): Promise<ConversationSummary[]> {
+    return this.conversationService.listForActor(actor);
+  }
+}
