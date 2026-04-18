@@ -1,5 +1,5 @@
+import { GroupMembershipMutationResult } from "#domain/conversations/contracts/ConversationDtos.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { GroupMembershipMutationResult } from "#shared/contracts/ChatDtos.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class LeaveGroupConversationUseCase {

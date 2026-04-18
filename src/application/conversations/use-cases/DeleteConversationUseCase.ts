@@ -1,5 +1,5 @@
+import { DeleteConversationResult } from "#domain/conversations/contracts/ConversationDtos.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { DeleteConversationResult } from "#shared/contracts/ChatDtos.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class DeleteConversationUseCase {

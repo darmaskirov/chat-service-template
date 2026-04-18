@@ -5,15 +5,17 @@ import { ConversationMember } from "../entities/ConversationMember.js";
 import { ConversationMemberRepository } from "../repositories/ConversationMemberRepository.js";
 import { ConversationRepository } from "../repositories/ConversationRepository.js";
 
-import { PublicationAdapter } from "#integrations/publications/PublicationAdapter.js";
-import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
-import { UserProfileAdapter } from "#integrations/users/UserProfileAdapter.js";
 import {
   ConversationSummary,
   DeleteConversationResult,
   GroupMembershipMutationResult
-} from "#shared/contracts/ChatDtos.js";
-import { publicationPolicyContract } from "#shared/contracts/PublicationPolicyContract.js";
+} from "#domain/conversations/contracts/ConversationDtos.js";
+import { PublicationAdapter } from "#integrations/publications/PublicationAdapter.js";
+import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
+import { UserProfileAdapter } from "#integrations/users/UserProfileAdapter.js";
+import {
+  publicationPolicyContract
+} from "#shared/contracts/PublicationPolicyContract.js";
 import { AuthorizationError } from "#shared/errors/AuthorizationError.js";
 import { NotFoundError } from "#shared/errors/NotFoundError.js";
 import { ValidationError } from "#shared/errors/ValidationError.js";

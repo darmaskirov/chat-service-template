@@ -1,5 +1,5 @@
+import { MessageHistoryPage } from "#domain/messages/contracts/MessageDtos.js";
 import { MessageService } from "#domain/messages/services/MessageService.js";
-import { MessageHistoryPage } from "#shared/contracts/ChatDtos.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class ListMessagesUseCase {

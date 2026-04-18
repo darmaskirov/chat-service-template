@@ -7,11 +7,11 @@ import { ReadStateRepository } from "../../read-state/repositories/ReadStateRepo
 import { Message } from "../entities/Message.js";
 import { MessageRepository } from "../repositories/MessageRepository.js";
 
+import { MessageHistoryPage } from "#domain/messages/contracts/MessageDtos.js";
 import { EventBus } from "#integrations/events/EventBus.js";
 import { MediaAdapter, MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
 import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
-import { MessageHistoryPage } from "#shared/contracts/ChatDtos.js";
 import { NotFoundError } from "#shared/errors/NotFoundError.js";
 import { ValidationError } from "#shared/errors/ValidationError.js";
 import { Actor } from "#shared/types/Actor.js";

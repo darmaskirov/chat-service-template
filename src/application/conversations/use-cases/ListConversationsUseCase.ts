@@ -1,5 +1,5 @@
+import { ConversationSummary } from "#domain/conversations/contracts/ConversationDtos.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { ConversationSummary } from "#shared/contracts/ChatDtos.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class ListConversationsUseCase {
