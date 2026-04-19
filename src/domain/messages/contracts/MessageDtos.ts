@@ -1,5 +1,4 @@
-import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
-import { MediaUploadTicket } from "#integrations/media/MediaAdapter.js";
+import { MediaAttachment, MediaUploadTicket } from "#domain/ports/MediaAdapter.js";
 
 export interface MessageDto {
   id: string;

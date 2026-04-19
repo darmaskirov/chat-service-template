@@ -6,14 +6,14 @@ import { ConversationRepository } from "../../conversations/repositories/Convers
 import { ConversationService } from "../../conversations/services/ConversationService.js";
 import { ReadState } from "../../read-state/entities/ReadState.js";
 import { ReadStateRepository } from "../../read-state/repositories/ReadStateRepository.js";
+import { MessageHistoryPage } from "../contracts/MessageDtos.js";
 import { Message } from "../entities/Message.js";
 import { MessageRepository } from "../repositories/MessageRepository.js";
 
-import { MessageHistoryPage } from "#domain/messages/contracts/MessageDtos.js";
-import { EventBus } from "#integrations/events/EventBus.js";
-import { MediaAdapter, MediaAttachment } from "#integrations/media/MediaAdapter.js";
-import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
-import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
+import { EventBus } from "#domain/ports/EventBus.js";
+import { MediaAdapter, MediaAttachment } from "#domain/ports/MediaAdapter.js";
+import { NotificationAdapter } from "#domain/ports/NotificationAdapter.js";
+import { SocialGraphAdapter } from "#domain/ports/SocialGraphAdapter.js";
 import { TransactionManager } from "#shared/persistence/TransactionManager.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";

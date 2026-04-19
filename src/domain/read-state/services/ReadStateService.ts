@@ -6,7 +6,7 @@ import { MessageRepository } from "../../messages/repositories/MessageRepository
 import { ReadState } from "../entities/ReadState.js";
 import { ReadStateRepository } from "../repositories/ReadStateRepository.js";
 
-import { EventBus } from "#integrations/events/EventBus.js";
+import { EventBus } from "#domain/ports/EventBus.js";
 import { TransactionManager } from "#shared/persistence/TransactionManager.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";

@@ -1,4 +1,4 @@
-import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
+import { MediaAttachment } from "#domain/ports/MediaAdapter.js";
 
 export class Message {
   constructor(

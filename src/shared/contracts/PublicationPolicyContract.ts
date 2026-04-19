@@ -1,4 +1,4 @@
-import { PublicationConversationAccess } from "#integrations/publications/PublicationAdapter.js";
+import { PublicationConversationAccess } from "#domain/ports/PublicationAdapter.js";
 
 export type PublicationAccessOperation = "read" | "post";
 

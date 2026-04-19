@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-const conversationSchema = new Schema(
+export const conversationSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     type: { type: String, enum: ["private", "group"], required: true, index: true },
@@ -23,7 +23,7 @@ const conversationSchema = new Schema(
   { versionKey: false }
 );
 
-const conversationMemberSchema = new Schema(
+export const conversationMemberSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     conversationId: { type: String, required: true, index: true },
@@ -38,7 +38,7 @@ const conversationMemberSchema = new Schema(
 
 conversationMemberSchema.index({ conversationId: 1, userId: 1 }, { unique: true });
 
-const messageSchema = new Schema(
+export const messageSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     conversationId: { type: String, required: true, index: true },
@@ -67,7 +67,7 @@ const messageSchema = new Schema(
 
 messageSchema.index({ conversationId: 1, createdAt: -1 });
 
-const readStateSchema = new Schema(
+export const readStateSchema = new Schema(
   {
     conversationId: { type: String, required: true, index: true },
     userId: { type: String, required: true, index: true },
@@ -79,7 +79,7 @@ const readStateSchema = new Schema(
 
 readStateSchema.index({ conversationId: 1, userId: 1 }, { unique: true });
 
-const messageReactionSchema = new Schema(
+export const messageReactionSchema = new Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
     messageId: { type: String, required: true, index: true },

@@ -9,21 +9,21 @@ import { EventSerializer } from "./EventSerializer.js";
 import { RedisRoomEventBridge } from "./RedisRoomEventBridge.js";
 import { SocketAuthMiddleware } from "./SocketAuthMiddleware.js";
 
-import { SendMessageUseCase } from "#application/messages/use-cases/SendMessageUseCase.js";
-import { MarkConversationReadUseCase } from "#application/read-state/use-cases/MarkConversationReadUseCase.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { TypingService } from "#domain/typing/services/TypingService.js";
+import { MessageService } from "#domain/messages/services/MessageService.js";
+import { EventBus } from "#domain/ports/EventBus.js";
+import { MediaAttachment } from "#domain/ports/MediaAdapter.js";
+import { ReadStateService } from "#domain/read-state/services/ReadStateService.js";
+import { createTypingEvent } from "#domain/typing/typingEvents.js";
 import { Logger } from "#infra/logger/Logger.js";
-import { EventBus } from "#integrations/events/EventBus.js";
-import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 
-interface AuthenticatedSocket extends WebSocket {
-  actor?: Actor;
-}
-
 export class ChatEventsGateway {
+  private static readonly AUTH_TIMEOUT_MS = 10_000;
+
   private readonly logger = new Logger("ChatEventsGateway");
+  private readonly actors = new WeakMap<WebSocket, Actor>();
+  private readonly authTimeouts = new Map<WebSocket, ReturnType<typeof setTimeout>>();
   private readonly wsServer: WebSocketServer;
 
   constructor(
@@ -32,9 +32,8 @@ export class ChatEventsGateway {
     private readonly socketAuthMiddleware: SocketAuthMiddleware,
     private readonly roomRegistry: ConversationRoomRegistry,
     private readonly serializer: EventSerializer,
-    private readonly sendMessageUseCase: SendMessageUseCase,
-    private readonly markConversationReadUseCase: MarkConversationReadUseCase,
-    private readonly typingService: TypingService,
+    private readonly messageService: MessageService,
+    private readonly readStateService: ReadStateService,
     private readonly conversationService: ConversationService,
     private readonly eventBus: EventBus,
     private readonly distributedRoomEvents?: RedisRoomEventBridge
@@ -52,7 +51,7 @@ export class ChatEventsGateway {
       });
     });
 
-    this.wsServer.on("connection", (socket) => this.onConnection(socket as AuthenticatedSocket));
+    this.wsServer.on("connection", (socket) => this.onConnection(socket));
     this.registerDomainEventSubscribers();
   }
 
@@ -68,7 +67,14 @@ export class ChatEventsGateway {
     });
   }
 
-  private onConnection(socket: AuthenticatedSocket): void {
+  private onConnection(socket: WebSocket): void {
+    const authTimeout = setTimeout(() => {
+      if (!this.actors.has(socket)) {
+        socket.close(4401, "Authentication timeout");
+      }
+    }, ChatEventsGateway.AUTH_TIMEOUT_MS);
+    this.authTimeouts.set(socket, authTimeout);
+
     socket.on("message", async (raw) => {
       try {
         const message = JSON.parse(raw.toString()) as {
@@ -84,12 +90,15 @@ export class ChatEventsGateway {
     });
 
     socket.on("close", () => {
+      clearTimeout(authTimeout);
+      this.authTimeouts.delete(socket);
+      this.actors.delete(socket);
       this.roomRegistry.leaveAll(socket);
     });
   }
 
   private async handleMessage(
-    socket: AuthenticatedSocket,
+    socket: WebSocket,
     message: { type: string; payload?: Record<string, unknown> }
   ): Promise<void> {
     switch (message.type) {
@@ -97,7 +106,11 @@ export class ChatEventsGateway {
         const actor = await this.socketAuthMiddleware.authenticate({
           token: typeof message.payload?.token === "string" ? message.payload.token : undefined
         });
-        socket.actor = actor ?? undefined;
+        if (actor) {
+          this.actors.set(socket, actor);
+          clearTimeout(this.authTimeouts.get(socket));
+          this.authTimeouts.delete(socket);
+        }
         socket.send(
           this.serializer.serialize("auth:result", {
             authenticated: Boolean(actor),
@@ -121,7 +134,7 @@ export class ChatEventsGateway {
         const conversationId = this.readRequiredString(message.payload, "conversationId");
         const text = this.readOptionalString(message.payload, "text") ?? "";
         const attachments = this.readAttachments(message.payload);
-        const sent = await this.sendMessageUseCase.execute(actor, {
+        const sent = await this.messageService.sendMessage(actor, {
           conversationId,
           text,
           attachments
@@ -134,7 +147,11 @@ export class ChatEventsGateway {
         const actor = this.requireActor(socket);
         const conversationId = this.readRequiredString(message.payload, "conversationId");
         const messageId = this.readOptionalString(message.payload, "messageId") ?? null;
-        const state = await this.markConversationReadUseCase.execute(actor, conversationId, messageId);
+        const state = await this.readStateService.markConversationRead(
+          actor,
+          conversationId,
+          messageId
+        );
         socket.send(this.serializer.serialize("conversation:read:accepted", state));
         return;
       }
@@ -146,7 +163,7 @@ export class ChatEventsGateway {
         await this.broadcastConversationEvent(
           conversationId,
           "typing:start",
-          this.typingService.start(actor, conversationId)
+          createTypingEvent(actor, conversationId, "typing:start")
         );
         return;
       }
@@ -158,7 +175,7 @@ export class ChatEventsGateway {
         await this.broadcastConversationEvent(
           conversationId,
           "typing:stop",
-          this.typingService.stop(actor, conversationId)
+          createTypingEvent(actor, conversationId, "typing:stop")
         );
         return;
       }
@@ -173,12 +190,13 @@ export class ChatEventsGateway {
     }
   }
 
-  private requireActor(socket: AuthenticatedSocket): Actor {
-    if (!socket.actor) {
+  private requireActor(socket: WebSocket): Actor {
+    const actor = this.actors.get(socket);
+    if (!actor) {
       throw new Error("Socket is not authenticated");
     }
 
-    return socket.actor;
+    return actor;
   }
 
   private readRequiredString(payload: Record<string, unknown> | undefined, field: string): string {

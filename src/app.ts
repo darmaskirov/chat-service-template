@@ -8,27 +8,11 @@ import cors from "cors";
 import express from "express";
 import type { GraphQLFormattedError } from "graphql";
 
-import { CreateDirectConversationUseCase } from "#application/conversations/use-cases/CreateDirectConversationUseCase.js";
-import { CreateGroupConversationUseCase } from "#application/conversations/use-cases/CreateGroupConversationUseCase.js";
-import { DeleteConversationUseCase } from "#application/conversations/use-cases/DeleteConversationUseCase.js";
-import { LeaveGroupConversationUseCase } from "#application/conversations/use-cases/LeaveGroupConversationUseCase.js";
-import { ListConversationsUseCase } from "#application/conversations/use-cases/ListConversationsUseCase.js";
-import { RemoveGroupMemberUseCase } from "#application/conversations/use-cases/RemoveGroupMemberUseCase.js";
-import { TransitionConversationToPublicationUseCase } from "#application/conversations/use-cases/TransitionConversationToPublicationUseCase.js";
-import { UpdateGroupConversationUseCase } from "#application/conversations/use-cases/UpdateGroupConversationUseCase.js";
-import { AddMessageReactionUseCase } from "#application/messages/use-cases/AddMessageReactionUseCase.js";
-import { CreateMessageAttachmentUploadUseCase } from "#application/messages/use-cases/CreateMessageAttachmentUploadUseCase.js";
-import { ListMessageReactionsUseCase } from "#application/messages/use-cases/ListMessageReactionsUseCase.js";
-import { ListMessagesUseCase } from "#application/messages/use-cases/ListMessagesUseCase.js";
-import { RemoveMessageReactionUseCase } from "#application/messages/use-cases/RemoveMessageReactionUseCase.js";
-import { SendMessageUseCase } from "#application/messages/use-cases/SendMessageUseCase.js";
-import { MarkConversationReadUseCase } from "#application/read-state/use-cases/MarkConversationReadUseCase.js";
 import { env } from "#config/env.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
 import { MessageService } from "#domain/messages/services/MessageService.js";
 import { ReactionService } from "#domain/messages/services/ReactionService.js";
 import { ReadStateService } from "#domain/read-state/services/ReadStateService.js";
-import { TypingService } from "#domain/typing/services/TypingService.js";
 import { GraphQLContextFactory } from "#graphql/context/GraphQLContext.js";
 import { resolvers } from "#graphql/resolvers/index.js";
 import { typeDefs } from "#graphql/schema/index.js";
@@ -193,40 +177,15 @@ export async function createApplication(
     transactionManager
   );
 
-  const typingService = new TypingService();
-  const listConversations = new ListConversationsUseCase(conversationService);
-  const createDirectConversation = new CreateDirectConversationUseCase(conversationService);
-  const createGroupConversation = new CreateGroupConversationUseCase(conversationService);
-  const updateGroupConversation = new UpdateGroupConversationUseCase(conversationService);
-  const deleteConversation = new DeleteConversationUseCase(conversationService);
-  const transitionConversationToPublication = new TransitionConversationToPublicationUseCase(conversationService);
-  const leaveGroupConversation = new LeaveGroupConversationUseCase(conversationService);
-  const removeGroupMember = new RemoveGroupMemberUseCase(conversationService);
-  const listMessages = new ListMessagesUseCase(messageService);
-  const listMessageReactions = new ListMessageReactionsUseCase(reactionService);
-  const addMessageReaction = new AddMessageReactionUseCase(reactionService);
-  const removeMessageReaction = new RemoveMessageReactionUseCase(reactionService);
-  const createMessageAttachmentUpload = new CreateMessageAttachmentUploadUseCase(mediaAdapter);
-  const sendMessage = new SendMessageUseCase(messageService);
-  const markConversationRead = new MarkConversationReadUseCase(readStateService);
-
   const contextFactory = new GraphQLContextFactory(identityAdapter, {
-    listConversations,
-    createDirectConversation,
-    createGroupConversation,
-    updateGroupConversation,
-    deleteConversation,
-    transitionConversationToPublication,
-    leaveGroupConversation,
-    removeGroupMember,
-    listMessages,
-    listMessageReactions,
-    addMessageReaction,
-    removeMessageReaction,
-    createMessageAttachmentUpload,
-    sendMessage,
-    markConversationRead,
-    conversationService
+    conversationService,
+    messageService,
+    reactionService,
+    createMessageAttachmentUpload: {
+      createUploadTicket: (actor, input) =>
+        mediaAdapter.createUploadTicket(actor.userId, input)
+    },
+    readStateService
   });
 
   for (const eventName of [
@@ -286,9 +245,8 @@ export async function createApplication(
     new SocketAuthMiddleware(identityAdapter),
     roomRegistry,
     serializer,
-    sendMessage,
-    markConversationRead,
-    typingService,
+    messageService,
+    readStateService,
     conversationService,
     eventBus,
     distributedRoomEvents

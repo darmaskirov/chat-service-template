@@ -1,11 +1,16 @@
-import { BaseMongoRepository } from "@yzay-network/common/mongo";
+import { BaseMongoRepository, type MongoosePersistence } from "@yzay-network/common/mongo";
 import mongoose, { type ClientSession } from "mongoose";
 
 import {
+  conversationMemberSchema,
+  conversationSchema,
   ConversationMemberModel,
   ConversationModel,
+  messageReactionSchema,
   MessageModel,
   MessageReactionModel,
+  messageSchema,
+  readStateSchema,
   ReadStateModel
 } from "./mongoModels.js";
 
@@ -18,63 +23,19 @@ import { Message } from "#domain/messages/entities/Message.js";
 import { MessageReaction } from "#domain/messages/entities/MessageReaction.js";
 import { MessageReactionRepository } from "#domain/messages/repositories/MessageReactionRepository.js";
 import { MessageRepository } from "#domain/messages/repositories/MessageRepository.js";
+import { MediaAttachment } from "#domain/ports/MediaAdapter.js";
 import { ReadState } from "#domain/read-state/entities/ReadState.js";
 import { ReadStateRepository } from "#domain/read-state/repositories/ReadStateRepository.js";
-import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { TransactionContext } from "#shared/persistence/TransactionContext.js";
 import { toCursorPage } from "#shared/utils/cursorPagination.js";
 
-interface ConversationDocument {
-  id: string;
-  type: "private" | "group";
-  title?: string;
-  source?: {
-    type?: "native" | "publication";
-    sourceId?: string;
-    transitionedAt?: Date;
-    transitionedBy?: string;
-  };
-  createdBy: string;
-  createdAt: Date;
-  updatedAt: Date;
-  lastMessageAt?: Date;
-}
-
-interface ConversationMemberDocument {
-  id: string;
-  conversationId: string;
-  userId: string;
-  role: "owner" | "member";
-  joinedAt: Date;
-  lastReadMessageId?: string;
-  hiddenAt?: Date;
-}
-
-interface MessageDocument {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  text: string;
+type ConversationDocument = MongoosePersistence<typeof conversationSchema>;
+type ConversationMemberDocument = MongoosePersistence<typeof conversationMemberSchema>;
+type MessageDocument = MongoosePersistence<typeof messageSchema> & {
   attachments: MediaAttachment[];
-  createdAt: Date;
-  updatedAt?: Date;
-  deletedAt?: Date;
-}
-
-interface ReadStateDocument {
-  conversationId: string;
-  userId: string;
-  lastReadMessageId?: string;
-  updatedAt: Date;
-}
-
-interface MessageReactionDocument {
-  id: string;
-  messageId: string;
-  actorId: string;
-  emoji: string;
-  createdAt: Date;
-}
+};
+type ReadStateDocument = MongoosePersistence<typeof readStateSchema>;
+type MessageReactionDocument = MongoosePersistence<typeof messageReactionSchema>;
 
 function toIso(value?: Date | string | null): string | undefined {
   return value ? new Date(value).toISOString() : undefined;
@@ -87,9 +48,9 @@ function getSession(context?: TransactionContext): ClientSession | undefined {
 function toConversation(document: ConversationDocument): Conversation {
   const source: ConversationSource = {
     type: document.source?.type ?? "native",
-    sourceId: document.source?.sourceId,
+    sourceId: document.source?.sourceId ?? undefined,
     transitionedAt: toIso(document.source?.transitionedAt),
-    transitionedBy: document.source?.transitionedBy
+    transitionedBy: document.source?.transitionedBy ?? undefined
   };
 
   return new Conversation(
@@ -99,7 +60,7 @@ function toConversation(document: ConversationDocument): Conversation {
     document.createdAt.toISOString(),
     document.updatedAt.toISOString(),
     toIso(document.lastMessageAt),
-    document.title,
+    document.title ?? undefined,
     source
   );
 }
@@ -111,7 +72,7 @@ function toConversationMember(document: ConversationMemberDocument): Conversatio
     document.userId,
     document.role,
     document.joinedAt.toISOString(),
-    document.lastReadMessageId,
+    document.lastReadMessageId ?? undefined,
     toIso(document.hiddenAt)
   );
 }
@@ -163,14 +124,6 @@ export class MongoConversationRepository
 
   async listByIds(ids: string[]): Promise<Conversation[]> {
     const documents = (await ConversationModel.find({ id: { $in: ids } })
-      .sort({ lastMessageAt: -1, updatedAt: -1 })
-      .lean()) as unknown as ConversationDocument[];
-
-    return documents.map(toConversation);
-  }
-
-  async listPublicationBound(): Promise<Conversation[]> {
-    const documents = (await ConversationModel.find({ "source.type": "publication" })
       .sort({ lastMessageAt: -1, updatedAt: -1 })
       .lean()) as unknown as ConversationDocument[];
 

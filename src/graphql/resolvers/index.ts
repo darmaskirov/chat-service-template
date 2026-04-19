@@ -14,7 +14,7 @@ export const resolvers = {
   Query: {
     conversations: async (_: unknown, __: unknown, context: GraphQLContext) => {
       const actor = requireActor(context);
-      return context.services.listConversations.execute(actor);
+      return context.services.conversationService.listForActor(actor);
     },
     conversation: async (_: unknown, args: { id: string }, context: GraphQLContext) => {
       const actor = requireActor(context);
@@ -26,7 +26,12 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.listMessages.execute(actor, args.conversationId, args.cursor, args.limit);
+      return context.services.messageService.listMessages(
+        actor,
+        args.conversationId,
+        args.cursor,
+        args.limit
+      );
     },
     messageReactions: async (
       _: unknown,
@@ -34,7 +39,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.listMessageReactions.execute(actor, args.messageId);
+      return context.services.reactionService.listByMessage(actor, args.messageId);
     }
   },
   Mutation: {
@@ -44,7 +49,10 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      const created = await context.services.createDirectConversation.execute(actor, args.participantId);
+      const created = await context.services.conversationService.createDirectConversation(
+        actor,
+        args.participantId
+      );
       return context.services.conversationService.getConversationMutationView(
         (created as { id: string }).id,
         actor
@@ -57,7 +65,7 @@ export const resolvers = {
     ) => {
       const actor = requireActor(context);
       const memberIds = args.input.memberUserIds ?? args.input.memberIds ?? [];
-      const created = await context.services.createGroupConversation.execute(
+      const created = await context.services.conversationService.createGroupConversation(
         actor,
         args.input.title,
         memberIds
@@ -73,7 +81,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      const updated = await context.services.updateGroupConversation.execute(
+      const updated = await context.services.conversationService.updateGroupConversation(
         actor,
         args.input.conversationId,
         args.input.title
@@ -89,7 +97,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.deleteConversation.execute(actor, args.conversationId);
+      return context.services.conversationService.deleteConversation(actor, args.conversationId);
     },
     transitionConversationToPublication: async (
       _: unknown,
@@ -97,7 +105,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      const updated = await context.services.transitionConversationToPublication.execute(
+      const updated = await context.services.conversationService.transitionConversationToPublication(
         actor,
         args.input.conversationId,
         args.input.publicationId
@@ -113,7 +121,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.leaveGroupConversation.execute(actor, args.conversationId);
+      return context.services.conversationService.leaveGroupConversation(actor, args.conversationId);
     },
     removeGroupMember: async (
       _: unknown,
@@ -121,7 +129,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.removeGroupMember.execute(
+      return context.services.conversationService.removeGroupMember(
         actor,
         args.conversationId,
         args.targetUserId
@@ -133,7 +141,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.addMessageReaction.execute(actor, args.input.messageId, args.input.emoji);
+      return context.services.reactionService.addReaction(actor, args.input.messageId, args.input.emoji);
     },
     removeMessageReaction: async (
       _: unknown,
@@ -141,7 +149,11 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.removeMessageReaction.execute(actor, args.input.messageId, args.input.emoji);
+      return context.services.reactionService.removeReaction(
+        actor,
+        args.input.messageId,
+        args.input.emoji
+      );
     },
     createMessageAttachmentUpload: async (
       _: unknown,
@@ -149,7 +161,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.createMessageAttachmentUpload.execute(actor, args.input);
+      return context.services.createMessageAttachmentUpload.createUploadTicket(actor, args.input);
     },
     sendMessage: async (
       _: unknown,
@@ -171,7 +183,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.sendMessage.execute(actor, args.input);
+      return context.services.messageService.sendMessage(actor, args.input);
     },
     markConversationRead: async (
       _: unknown,
@@ -179,7 +191,7 @@ export const resolvers = {
       context: GraphQLContext
     ) => {
       const actor = requireActor(context);
-      return context.services.markConversationRead.execute(
+      return context.services.readStateService.markConversationRead(
         actor,
         args.conversationId,
         args.messageId ?? null

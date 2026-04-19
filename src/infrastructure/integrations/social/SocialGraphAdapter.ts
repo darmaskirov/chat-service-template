@@ -1,4 +1,1 @@
-export interface SocialGraphAdapter {
-  assertCanOpenDirectConversation(actorId: string, otherActorId: string): Promise<void>;
-  assertCanSendMessage(actorId: string, conversationMemberIds: string[]): Promise<void>;
-}
+export type { SocialGraphAdapter } from "#domain/ports/SocialGraphAdapter.js";

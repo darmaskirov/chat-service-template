@@ -6,6 +6,8 @@ export type RedisMessageHandler = (message: string) => Promise<void> | void;
 
 export class RedisPubSubClient {
   private readonly logger = new Logger("RedisPubSubClient");
+  private readonly subscriptions = new Map<string, Set<RedisMessageHandler>>();
+  private readonly subscribedChannels = new Set<string>();
   private publisher?: RedisClientType;
   private subscriber?: RedisClientType;
   private connected = false;
@@ -38,6 +40,15 @@ export class RedisPubSubClient {
       await this.publisher.connect();
 
       this.subscriber = this.publisher.duplicate();
+      this.subscriber.on("ready", () => {
+        void this.restoreSubscriptions();
+      });
+      this.subscriber.on("reconnecting", () => {
+        this.subscribedChannels.clear();
+      });
+      this.subscriber.on("end", () => {
+        this.subscribedChannels.clear();
+      });
       this.subscriber.on("error", (error) => {
         this.logger.warn("Redis subscriber error", {
           message: error instanceof Error ? error.message : String(error)
@@ -48,6 +59,7 @@ export class RedisPubSubClient {
       this.connected = true;
       this.enabled = true;
       this.logger.info("Redis pub/sub ready", { redisUrl: this.redisUrl });
+      await this.restoreSubscriptions();
     } catch (error) {
       this.enabled = false;
       this.connected = false;
@@ -82,13 +94,15 @@ export class RedisPubSubClient {
   }
 
   async subscribe(channel: string, handler: RedisMessageHandler): Promise<void> {
+    const handlers = this.subscriptions.get(channel) ?? new Set<RedisMessageHandler>();
+    handlers.add(handler);
+    this.subscriptions.set(channel, handlers);
+
     if (!this.enabled || !this.subscriber) {
       return;
     }
 
-    await this.subscriber.subscribe(channel, (message) => {
-      void Promise.resolve(handler(message));
-    });
+    await this.ensureSubscription(channel);
   }
 
   async disconnect(): Promise<void> {
@@ -108,6 +122,35 @@ export class RedisPubSubClient {
     this.subscriber = undefined;
     this.connected = false;
     this.enabled = false;
+    this.subscribedChannels.clear();
     this.logger.info("Redis pub/sub disconnected");
+  }
+
+  private async restoreSubscriptions(): Promise<void> {
+    if (!this.enabled || !this.subscriber) {
+      return;
+    }
+
+    for (const channel of this.subscriptions.keys()) {
+      await this.ensureSubscription(channel);
+    }
+  }
+
+  private async ensureSubscription(channel: string): Promise<void> {
+    if (!this.enabled || !this.subscriber || this.subscribedChannels.has(channel)) {
+      return;
+    }
+
+    await this.subscriber.subscribe(channel, (message) => {
+      const handlers = this.subscriptions.get(channel);
+      if (!handlers) {
+        return;
+      }
+
+      for (const handler of handlers) {
+        void Promise.resolve(handler(message));
+      }
+    });
+    this.subscribedChannels.add(channel);
   }
 }
