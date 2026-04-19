@@ -27,7 +27,6 @@ import { MediaAttachment } from "#domain/ports/MediaAdapter.js";
 import { ReadState } from "#domain/read-state/entities/ReadState.js";
 import { ReadStateRepository } from "#domain/read-state/repositories/ReadStateRepository.js";
 import { TransactionContext } from "#shared/persistence/TransactionContext.js";
-import { toCursorPage } from "#shared/utils/cursorPagination.js";
 
 type ConversationDocument = MongoosePersistence<typeof conversationSchema>;
 type ConversationMemberDocument = MongoosePersistence<typeof conversationMemberSchema>;
@@ -384,7 +383,7 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
       .limit(limit + 1)
       .lean()) as unknown as MessageDocument[];
 
-    const page = toCursorPage(documents.map(toMessage).reverse(), limit);
+    const page = this.paginateCursor(documents.map(toMessage).reverse(), limit);
 
     return {
       items: page.items,

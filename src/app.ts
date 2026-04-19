@@ -9,35 +9,18 @@ import express from "express";
 import type { GraphQLFormattedError } from "graphql";
 
 import { env } from "#config/env.js";
-import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { MessageService } from "#domain/messages/services/MessageService.js";
-import { ReactionService } from "#domain/messages/services/ReactionService.js";
-import { ReadStateService } from "#domain/read-state/services/ReadStateService.js";
 import { GraphQLContextFactory } from "#graphql/context/GraphQLContext.js";
 import { resolvers } from "#graphql/resolvers/index.js";
 import { typeDefs } from "#graphql/schema/index.js";
-import {
-  MongoConversationMemberRepository,
-  MongoConversationRepository,
-  MongoMessageRepository,
-  MongoMessageReactionRepository,
-  MongoReadStateRepository
-} from "#infra/db/MongoChatRepositories.js";
-import { MongoChatTransactionManager } from "#infra/db/MongoChatTransactionManager.js";
+import { createServiceGraph } from "#infra/bootstrap/createServiceGraph.js";
 import { MongoConnection } from "#infra/db/MongoConnection.js";
 import { RedisPubSubClient } from "#infra/redis/RedisPubSubClient.js";
 import { JwtIdentityAdapter } from "#integrations/auth/IdentityAdapter.jwt.js";
 import { InMemoryEventBusStub } from "#integrations/events/EventBus.stub.js";
-import { LegacyCoreClient } from "#integrations/legacy/LegacyCoreClient.js";
-import { LegacyMediaAdapter } from "#integrations/media/MediaAdapter.legacy.js";
 import { AmqpRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.amqp.js";
 import { DisabledRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.disabled.js";
-import { LegacyNotificationAdapter } from "#integrations/notifications/NotificationAdapter.legacy.js";
-import { LegacyPublicationAdapter } from "#integrations/publications/PublicationAdapter.legacy.js";
 import { ProtoGrpcBridge } from "#integrations/rpc/GrpcBridge.client.js";
 import { DisabledGrpcBridge } from "#integrations/rpc/GrpcBridge.disabled.js";
-import { LegacySocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.legacy.js";
-import { LegacyUserProfileAdapter } from "#integrations/users/UserProfileAdapter.legacy.js";
 import { ChatEventsGateway } from "#ws/ChatEventsGateway.js";
 import { ConversationRoomRegistry } from "#ws/ConversationRoomRegistry.js";
 import { EventSerializer } from "#ws/EventSerializer.js";
@@ -74,35 +57,21 @@ export async function createApplication(
   const redis = new RedisPubSubClient(appEnv.redisUrl, appEnv.redisEnabled);
   await mongo.connect();
   await redis.connect();
-
-  const conversationRepository = new MongoConversationRepository(mongo.connection);
-  const conversationMemberRepository = new MongoConversationMemberRepository(mongo.connection);
-  const messageRepository = new MongoMessageRepository(mongo.connection);
-  const messageReactionRepository = new MongoMessageReactionRepository(mongo.connection);
-  const readStateRepository = new MongoReadStateRepository(mongo.connection);
-  const transactionManager = new MongoChatTransactionManager(mongo.connection);
-
-  const legacyCoreClient = new LegacyCoreClient({
-    baseUrl: appEnv.legacyCoreBaseUrl,
-    authToken: appEnv.legacyCoreAuthToken,
-    timeoutMs: appEnv.legacyCoreTimeoutMs,
-    strictSocialChecks: appEnv.legacyCoreStrictSocialChecks,
-    strictProfileLookup: appEnv.legacyCoreStrictProfileLookup,
-    strictMediaLookup: appEnv.legacyCoreStrictMediaLookup,
-    strictSessionValidation: appEnv.legacyCoreStrictSessionValidation
-  });
-  const identityAdapter = new JwtIdentityAdapter(
+  const eventBus = new InMemoryEventBusStub();
+  const {
+    conversationService,
+    messageService,
+    reactionService,
+    readStateService,
+    mediaAdapter,
+    legacyCoreClient
+  } = createServiceGraph(appEnv, mongo, eventBus);
+  const authenticatedIdentityAdapter = new JwtIdentityAdapter(
     appEnv.jwtSecret,
     appEnv.jwtIssuer,
     appEnv.jwtAudience,
     legacyCoreClient
   );
-  const userProfileAdapter = new LegacyUserProfileAdapter(legacyCoreClient);
-  const socialGraphAdapter = new LegacySocialGraphAdapter(legacyCoreClient);
-  const publicationAdapter = new LegacyPublicationAdapter(legacyCoreClient);
-  const notificationAdapter = new LegacyNotificationAdapter(legacyCoreClient);
-  const mediaAdapter = new LegacyMediaAdapter(legacyCoreClient);
-  const eventBus = new InMemoryEventBusStub();
   const rabbitMqPublisher =
     appEnv.rabbitMqEnabled && appEnv.rabbitMqUrl
       ? new AmqpRabbitMqPublisher({
@@ -138,46 +107,7 @@ export async function createApplication(
   );
   await distributedRoomEvents.start();
 
-  const conversationService = new ConversationService(
-    conversationRepository,
-    conversationMemberRepository,
-    readStateRepository,
-    messageRepository,
-    socialGraphAdapter,
-    userProfileAdapter,
-    publicationAdapter
-  );
-
-  const messageService = new MessageService(
-    conversationRepository,
-    conversationMemberRepository,
-    messageRepository,
-    readStateRepository,
-    conversationService,
-    mediaAdapter,
-    socialGraphAdapter,
-    notificationAdapter,
-    eventBus,
-    transactionManager
-  );
-  const reactionService = new ReactionService(
-    messageRepository,
-    messageReactionRepository,
-    conversationService,
-    notificationAdapter,
-    eventBus
-  );
-
-  const readStateService = new ReadStateService(
-    conversationMemberRepository,
-    readStateRepository,
-    messageRepository,
-    conversationService,
-    eventBus,
-    transactionManager
-  );
-
-  const contextFactory = new GraphQLContextFactory(identityAdapter, {
+  const contextFactory = new GraphQLContextFactory(authenticatedIdentityAdapter, {
     conversationService,
     messageService,
     reactionService,
@@ -242,7 +172,7 @@ export async function createApplication(
   new ChatEventsGateway(
     httpServer,
     appEnv.wsPath,
-    new SocketAuthMiddleware(identityAdapter),
+    new SocketAuthMiddleware(authenticatedIdentityAdapter),
     roomRegistry,
     serializer,
     messageService,
