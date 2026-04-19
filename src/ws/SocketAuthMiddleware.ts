@@ -1,4 +1,4 @@
-import { IdentityAdapter } from "#infra/integrations/auth/IdentityAdapter.js";
+import { IdentityAdapter } from "#integrations/auth/IdentityAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class SocketAuthMiddleware {

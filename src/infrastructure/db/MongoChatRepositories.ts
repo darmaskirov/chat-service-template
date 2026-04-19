@@ -20,7 +20,7 @@ import { MessageReactionRepository } from "#domain/messages/repositories/Message
 import { MessageRepository } from "#domain/messages/repositories/MessageRepository.js";
 import { ReadState } from "#domain/read-state/entities/ReadState.js";
 import { ReadStateRepository } from "#domain/read-state/repositories/ReadStateRepository.js";
-import { MediaAttachment } from "#infra/integrations/media/MediaAdapter.js";
+import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { toCursorPage } from "#shared/utils/cursorPagination.js";
 
 interface ConversationDocument {

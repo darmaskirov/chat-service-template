@@ -1,4 +1,4 @@
-import { MediaAdapter } from "#infra/integrations/media/MediaAdapter.js";
+import { MediaAdapter } from "#integrations/media/MediaAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export class CreateMessageAttachmentUploadUseCase {

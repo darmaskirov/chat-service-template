@@ -5,8 +5,8 @@ import { MessageReaction } from "../entities/MessageReaction.js";
 import { MessageReactionRepository } from "../repositories/MessageReactionRepository.js";
 import { MessageRepository } from "../repositories/MessageRepository.js";
 
-import { EventBus } from "#infra/integrations/events/EventBus.js";
-import { NotificationAdapter } from "#infra/integrations/notifications/NotificationAdapter.js";
+import { EventBus } from "#integrations/events/EventBus.js";
+import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";

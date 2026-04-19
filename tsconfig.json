@@ -12,9 +12,11 @@
       "#domain/*": ["src/domain/*"],
       "#graphql/*": ["src/graphql/*"],
       "#infra/*": ["src/infrastructure/*"],
+      "#integrations/*": ["src/infrastructure/integrations/*"],
       "#shared/*": ["src/shared/*"],
       "#ws/*": ["src/ws/*"]
     }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
 }

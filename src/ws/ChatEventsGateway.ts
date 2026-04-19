@@ -13,9 +13,9 @@ import { SendMessageUseCase } from "#application/messages/use-cases/SendMessageU
 import { MarkConversationReadUseCase } from "#application/read-state/use-cases/MarkConversationReadUseCase.js";
 import { ConversationService } from "#domain/conversations/services/ConversationService.js";
 import { TypingService } from "#domain/typing/services/TypingService.js";
-import { EventBus } from "#infra/integrations/events/EventBus.js";
-import { MediaAttachment } from "#infra/integrations/media/MediaAdapter.js";
 import { Logger } from "#infra/logger/Logger.js";
+import { EventBus } from "#integrations/events/EventBus.js";
+import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 
 interface AuthenticatedSocket extends WebSocket {

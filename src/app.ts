@@ -1,10 +1,12 @@
 import http from "http";
 
+import { ApolloServer } from "@apollo/server";
+import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
+import { expressMiddleware } from "@as-integrations/express5";
 import { apolloErrorsAdapter } from "@yzay-network/common/errors";
-import { ApolloServer } from "apollo-server-express";
 import cors from "cors";
 import express from "express";
-import { GraphQLError } from "graphql";
+import type { GraphQLFormattedError } from "graphql";
 
 import { CreateDirectConversationUseCase } from "#application/conversations/use-cases/CreateDirectConversationUseCase.js";
 import { CreateGroupConversationUseCase } from "#application/conversations/use-cases/CreateGroupConversationUseCase.js";
@@ -38,19 +40,19 @@ import {
   MongoReadStateRepository
 } from "#infra/db/MongoChatRepositories.js";
 import { MongoConnection } from "#infra/db/MongoConnection.js";
-import { JwtIdentityAdapter } from "#infra/integrations/auth/IdentityAdapter.jwt.js";
-import { InMemoryEventBusStub } from "#infra/integrations/events/EventBus.stub.js";
-import { LegacyCoreClient } from "#infra/integrations/legacy/LegacyCoreClient.js";
-import { LegacyMediaAdapter } from "#infra/integrations/media/MediaAdapter.legacy.js";
-import { AmqpRabbitMqPublisher } from "#infra/integrations/messaging/RabbitMqPublisher.amqp.js";
-import { DisabledRabbitMqPublisher } from "#infra/integrations/messaging/RabbitMqPublisher.disabled.js";
-import { LegacyNotificationAdapter } from "#infra/integrations/notifications/NotificationAdapter.legacy.js";
-import { LegacyPublicationAdapter } from "#infra/integrations/publications/PublicationAdapter.legacy.js";
-import { ProtoGrpcBridge } from "#infra/integrations/rpc/GrpcBridge.client.js";
-import { DisabledGrpcBridge } from "#infra/integrations/rpc/GrpcBridge.disabled.js";
-import { LegacySocialGraphAdapter } from "#infra/integrations/social/SocialGraphAdapter.legacy.js";
-import { LegacyUserProfileAdapter } from "#infra/integrations/users/UserProfileAdapter.legacy.js";
 import { RedisPubSubClient } from "#infra/redis/RedisPubSubClient.js";
+import { JwtIdentityAdapter } from "#integrations/auth/IdentityAdapter.jwt.js";
+import { InMemoryEventBusStub } from "#integrations/events/EventBus.stub.js";
+import { LegacyCoreClient } from "#integrations/legacy/LegacyCoreClient.js";
+import { LegacyMediaAdapter } from "#integrations/media/MediaAdapter.legacy.js";
+import { AmqpRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.amqp.js";
+import { DisabledRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.disabled.js";
+import { LegacyNotificationAdapter } from "#integrations/notifications/NotificationAdapter.legacy.js";
+import { LegacyPublicationAdapter } from "#integrations/publications/PublicationAdapter.legacy.js";
+import { ProtoGrpcBridge } from "#integrations/rpc/GrpcBridge.client.js";
+import { DisabledGrpcBridge } from "#integrations/rpc/GrpcBridge.disabled.js";
+import { LegacySocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.legacy.js";
+import { LegacyUserProfileAdapter } from "#integrations/users/UserProfileAdapter.legacy.js";
 import { ChatEventsGateway } from "#ws/ChatEventsGateway.js";
 import { ConversationRoomRegistry } from "#ws/ConversationRoomRegistry.js";
 import { EventSerializer } from "#ws/EventSerializer.js";
@@ -62,8 +64,13 @@ export type ApplicationConfig = typeof env;
 export interface ApplicationRuntime {
   app: express.Express;
   httpServer: http.Server;
+  apolloServer: ApolloServer<GraphQLContextValue>;
   shutdown(): Promise<void>;
 }
+
+type GraphQLContextValue = Awaited<
+  ReturnType<GraphQLContextFactory["create"]>
+>;
 
 export async function createApplication(
   overrides: Partial<ApplicationConfig> = {}
@@ -224,7 +231,7 @@ export async function createApplication(
     "chat.message.reaction.removed",
     "chat.read_state.updated"
   ]) {
-    eventBus.subscribe(eventName, async (event) => {
+    eventBus.subscribe(eventName, async (event: { name: string; payload: unknown }) => {
       await rabbitMqPublisher.publish(event.name, event.payload);
       await grpcBridge.notify(event.name, event.payload);
     });
@@ -233,17 +240,32 @@ export async function createApplication(
   const apolloServer = new ApolloServer({
     typeDefs,
     resolvers,
-    formatError: (formattedError: GraphQLError) =>
-      apolloErrorsAdapter(formattedError, formattedError),
-    context: async ({ req }) =>
-      contextFactory.create(req as { headers: { authorization?: string | string[] } })
+    plugins: [ApolloServerPluginDrainHttpServer({ httpServer })],
+    formatError: (
+      formattedError: GraphQLFormattedError,
+      error: unknown
+    ): GraphQLFormattedError => {
+      const adapted = apolloErrorsAdapter(formattedError, error);
+
+      return {
+        message: adapted.message,
+        path: adapted.path,
+        locations: adapted.locations,
+        extensions: adapted.extensions
+      };
+    },
   });
 
   await apolloServer.start();
-  apolloServer.applyMiddleware({
-    app: app as never,
-    path: appEnv.graphqlPath
-  });
+  app.use(
+    appEnv.graphqlPath,
+    cors(),
+    express.json(),
+    expressMiddleware(apolloServer, {
+      context: async ({ req }) =>
+        contextFactory.create(req as { headers: { authorization?: string | string[] } })
+    })
+  );
 
   app.get("/health", (_req, res) => {
     res.json({
@@ -271,6 +293,7 @@ export async function createApplication(
   return {
     app,
     httpServer,
+    apolloServer,
     async shutdown(): Promise<void> {
       await rabbitMqPublisher.shutdown?.();
       await grpcBridge.shutdown?.();

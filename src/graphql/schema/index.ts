@@ -1,6 +1,4 @@
-import { gql } from "apollo-server-express";
-
-export const typeDefs = gql`
+export const typeDefs = `
   type Actor {
     id: ID!
     userId: ID!
