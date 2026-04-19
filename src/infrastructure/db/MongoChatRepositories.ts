@@ -200,9 +200,29 @@ export class MongoConversationMemberRepository
   async findDirectConversationIdByMemberIds(memberIds: string[]): Promise<string | null> {
     const sorted = [...memberIds].sort();
     const matching = await ConversationMemberModel.aggregate<{ _id: string }>([
-      { $match: { userId: { $in: sorted } } },
-      { $group: { _id: "$conversationId", users: { $addToSet: "$userId" }, count: { $sum: 1 } } },
-      { $match: { count: sorted.length, users: { $all: sorted } } }
+      {
+        $group: {
+          _id: "$conversationId",
+          users: { $addToSet: "$userId" },
+          count: { $sum: 1 }
+        }
+      },
+      {
+        $match: {
+          count: sorted.length,
+          users: { $all: sorted }
+        }
+      },
+      {
+        $lookup: {
+          from: ConversationModel.collection.name,
+          localField: "_id",
+          foreignField: "id",
+          as: "conversation"
+        }
+      },
+      { $unwind: "$conversation" },
+      { $match: { "conversation.type": "private" } }
     ]);
 
     return matching[0]?._id ?? null;
