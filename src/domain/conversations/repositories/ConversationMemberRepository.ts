@@ -6,6 +6,7 @@ export interface ConversationMemberRepository {
   listByConversationId(conversationId: string): Promise<ConversationMember[]>;
   listByConversationIds(conversationIds: string[]): Promise<ConversationMember[]>;
   listByActorId(userId: string): Promise<ConversationMember[]>;
+  findDirectConversationIdByMemberIds(memberIds: string[]): Promise<string | null>;
   isMember(conversationId: string, userId: string): Promise<boolean>;
   isActiveMember(conversationId: string, userId: string): Promise<boolean>;
   findMember(conversationId: string, userId: string): Promise<ConversationMember | null>;

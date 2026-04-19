@@ -44,13 +44,13 @@ export class ReactionService {
       return existing;
     }
 
-    const reaction = new MessageReaction(
-      createId("reaction"),
+    const reaction: MessageReaction = {
+      id: createId("reaction"),
       messageId,
-      actor.userId,
-      normalizedEmoji,
-      nowIso()
-    );
+      actorId: actor.userId,
+      emoji: normalizedEmoji,
+      createdAt: nowIso()
+    };
     await this.reactionRepository.save(reaction);
     await this.notificationAdapter.publishMessageReaction(
       message.conversationId,

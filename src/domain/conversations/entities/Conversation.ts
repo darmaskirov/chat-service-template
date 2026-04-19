@@ -8,15 +8,13 @@ export interface ConversationSource {
   transitionedBy?: string;
 }
 
-export class Conversation {
-  constructor(
-    public readonly id: string,
-    public readonly type: ConversationKind,
-    public readonly createdBy: string,
-    public readonly createdAt: string,
-    public updatedAt: string,
-    public lastMessageAt?: string,
-    public title?: string,
-    public source: ConversationSource = { type: "native" }
-  ) {}
+export interface Conversation {
+  id: string;
+  type: ConversationKind;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessageAt?: string;
+  title?: string;
+  source: ConversationSource;
 }

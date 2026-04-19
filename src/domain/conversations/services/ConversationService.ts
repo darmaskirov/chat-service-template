@@ -144,25 +144,44 @@ export class ConversationService {
 
     await this.socialGraphAdapter.assertCanOpenDirectConversation(actor.userId, participantId);
 
-    const existing = await this.conversationRepository.findDirectByMemberIds([actor.userId, participantId]);
+    const existingConversationId = await this.memberRepository.findDirectConversationIdByMemberIds([
+      actor.userId,
+      participantId
+    ]);
+    const existing = existingConversationId
+      ? await this.conversationRepository.findById(existingConversationId)
+      : null;
     if (existing) {
       await this.memberRepository.restoreConversation(existing.id, actor.userId);
       return existing;
     }
 
     const timestamp = nowIso();
-    const conversation = new Conversation(
-      createId("conv"),
-      "private",
-      actor.userId,
-      timestamp,
-      timestamp
-    );
+    const conversation: Conversation = {
+      id: createId("conv"),
+      type: "private",
+      createdBy: actor.userId,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      source: { type: "native" }
+    };
 
     await this.conversationRepository.save(conversation);
     await this.memberRepository.saveMany([
-      new ConversationMember(createId("member"), conversation.id, actor.userId, "owner", timestamp),
-      new ConversationMember(createId("member"), conversation.id, participantId, "member", timestamp)
+      {
+        id: createId("member"),
+        conversationId: conversation.id,
+        userId: actor.userId,
+        role: "owner",
+        joinedAt: timestamp
+      },
+      {
+        id: createId("member"),
+        conversationId: conversation.id,
+        userId: participantId,
+        role: "member",
+        joinedAt: timestamp
+      }
     ]);
 
     return conversation;
@@ -180,27 +199,26 @@ export class ConversationService {
     }
 
     const timestamp = nowIso();
-    const conversation = new Conversation(
-      createId("conv"),
-      "group",
-      actor.userId,
-      timestamp,
-      timestamp,
-      undefined,
-      normalizedTitle
-    );
+    const conversation: Conversation = {
+      id: createId("conv"),
+      type: "group",
+      createdBy: actor.userId,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      title: normalizedTitle,
+      source: { type: "native" }
+    };
 
     await this.conversationRepository.save(conversation);
     await this.memberRepository.saveMany(
       uniqueMembers.map(
-        (memberId) =>
-          new ConversationMember(
-            createId("member"),
-            conversation.id,
-            memberId,
-            memberId === actor.userId ? "owner" : "member",
-            timestamp
-          )
+        (memberId) => ({
+          id: createId("member"),
+          conversationId: conversation.id,
+          userId: memberId,
+          role: memberId === actor.userId ? "owner" : "member",
+          joinedAt: timestamp
+        })
       )
     );
 
@@ -288,14 +306,14 @@ export class ConversationService {
       }
 
       await this.memberRepository.saveMany([
-        new ConversationMember(
-          nextOwner.id,
-          nextOwner.conversationId,
-          nextOwner.userId,
-          "owner",
-          nextOwner.joinedAt,
-          nextOwner.lastReadMessageId
-        )
+        {
+          id: nextOwner.id,
+          conversationId: nextOwner.conversationId,
+          userId: nextOwner.userId,
+          role: "owner",
+          joinedAt: nextOwner.joinedAt,
+          lastReadMessageId: nextOwner.lastReadMessageId
+        }
       ]);
     }
 

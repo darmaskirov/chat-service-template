@@ -38,7 +38,12 @@ export class ReadStateService {
       }
     }
 
-    const state = new ReadState(conversationId, actor.userId, messageId, nowIso());
+    const state: ReadState = {
+      conversationId,
+      userId: actor.userId,
+      lastReadMessageId: messageId,
+      updatedAt: nowIso()
+    };
     await this.transactionManager.runInTransaction(async (transaction) => {
       await Promise.all([
         this.readStateRepository.save(state, transaction),

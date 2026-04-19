@@ -4,7 +4,6 @@ import { Conversation } from "../../conversations/entities/Conversation.js";
 import { ConversationMemberRepository } from "../../conversations/repositories/ConversationMemberRepository.js";
 import { ConversationRepository } from "../../conversations/repositories/ConversationRepository.js";
 import { ConversationService } from "../../conversations/services/ConversationService.js";
-import { ReadState } from "../../read-state/entities/ReadState.js";
 import { ReadStateRepository } from "../../read-state/repositories/ReadStateRepository.js";
 import { MessageHistoryPage } from "../contracts/MessageDtos.js";
 import { Message } from "../entities/Message.js";
@@ -80,14 +79,14 @@ export class MessageService {
     );
 
     const attachments = await this.mediaAdapter.normalizeAttachments(actor.userId, input.attachments);
-    const message = new Message(
-      createId("msg"),
-      conversation.id,
-      actor.userId,
+    const message: Message = {
+      id: createId("msg"),
+      conversationId: conversation.id,
+      senderId: actor.userId,
       text,
       attachments,
-      nowIso()
-    );
+      createdAt: nowIso()
+    };
 
     conversation.updatedAt = message.createdAt;
     conversation.lastMessageAt = message.createdAt;
@@ -96,7 +95,12 @@ export class MessageService {
       await Promise.all([
         this.conversationRepository.save(conversation, transaction),
         this.readStateRepository.save(
-          new ReadState(conversation.id, actor.userId, message.id, message.createdAt),
+          {
+            conversationId: conversation.id,
+            userId: actor.userId,
+            lastReadMessageId: message.id,
+            updatedAt: message.createdAt
+          },
           transaction
         ),
         this.conversationMemberRepository.markMessageSent(

@@ -53,60 +53,60 @@ function toConversation(document: ConversationDocument): Conversation {
     transitionedBy: document.source?.transitionedBy ?? undefined
   };
 
-  return new Conversation(
-    document.id,
-    document.type,
-    document.createdBy,
-    document.createdAt.toISOString(),
-    document.updatedAt.toISOString(),
-    toIso(document.lastMessageAt),
-    document.title ?? undefined,
+  return {
+    id: document.id,
+    type: document.type,
+    createdBy: document.createdBy,
+    createdAt: document.createdAt.toISOString(),
+    updatedAt: document.updatedAt.toISOString(),
+    lastMessageAt: toIso(document.lastMessageAt),
+    title: document.title ?? undefined,
     source
-  );
+  };
 }
 
 function toConversationMember(document: ConversationMemberDocument): ConversationMember {
-  return new ConversationMember(
-    document.id,
-    document.conversationId,
-    document.userId,
-    document.role,
-    document.joinedAt.toISOString(),
-    document.lastReadMessageId ?? undefined,
-    toIso(document.hiddenAt)
-  );
+  return {
+    id: document.id,
+    conversationId: document.conversationId,
+    userId: document.userId,
+    role: document.role,
+    joinedAt: document.joinedAt.toISOString(),
+    lastReadMessageId: document.lastReadMessageId ?? undefined,
+    hiddenAt: toIso(document.hiddenAt)
+  };
 }
 
 function toMessage(document: MessageDocument): Message {
-  return new Message(
-    document.id,
-    document.conversationId,
-    document.senderId,
-    document.text,
-    document.attachments ?? [],
-    document.createdAt.toISOString(),
-    toIso(document.updatedAt),
-    toIso(document.deletedAt)
-  );
+  return {
+    id: document.id,
+    conversationId: document.conversationId,
+    senderId: document.senderId,
+    text: document.text,
+    attachments: document.attachments ?? [],
+    createdAt: document.createdAt.toISOString(),
+    updatedAt: toIso(document.updatedAt),
+    deletedAt: toIso(document.deletedAt)
+  };
 }
 
 function toReadState(document: ReadStateDocument): ReadState {
-  return new ReadState(
-    document.conversationId,
-    document.userId,
-    document.lastReadMessageId ?? null,
-    document.updatedAt.toISOString()
-  );
+  return {
+    conversationId: document.conversationId,
+    userId: document.userId,
+    lastReadMessageId: document.lastReadMessageId ?? null,
+    updatedAt: document.updatedAt.toISOString()
+  };
 }
 
 function toMessageReaction(document: MessageReactionDocument): MessageReaction {
-  return new MessageReaction(
-    document.id,
-    document.messageId,
-    document.actorId,
-    document.emoji,
-    document.createdAt.toISOString()
-  );
+  return {
+    id: document.id,
+    messageId: document.messageId,
+    actorId: document.actorId,
+    emoji: document.emoji,
+    createdAt: document.createdAt.toISOString()
+  };
 }
 
 export class MongoConversationRepository
@@ -128,26 +128,6 @@ export class MongoConversationRepository
       .lean()) as unknown as ConversationDocument[];
 
     return documents.map(toConversation);
-  }
-
-  async findDirectByMemberIds(memberIds: string[]): Promise<Conversation | null> {
-    const sorted = [...memberIds].sort();
-    const matching = await ConversationMemberModel.aggregate<{ _id: string }>([
-      { $match: { userId: { $in: sorted } } },
-      { $group: { _id: "$conversationId", users: { $addToSet: "$userId" }, count: { $sum: 1 } } },
-      { $match: { count: sorted.length, users: { $all: sorted } } }
-    ]);
-
-    if (matching.length === 0) {
-      return null;
-    }
-
-    const document = (await ConversationModel.findOne({
-      id: { $in: matching.map((item) => item._id) },
-      type: "private"
-    }).lean()) as ConversationDocument | null;
-
-    return document ? toConversation(document) : null;
   }
 
   async save(conversation: Conversation, context?: TransactionContext): Promise<Conversation> {
@@ -206,6 +186,17 @@ export class MongoConversationMemberRepository
   async listByActorId(userId: string): Promise<ConversationMember[]> {
     const documents = (await ConversationMemberModel.find({ userId }).lean()) as unknown as ConversationMemberDocument[];
     return documents.map(toConversationMember);
+  }
+
+  async findDirectConversationIdByMemberIds(memberIds: string[]): Promise<string | null> {
+    const sorted = [...memberIds].sort();
+    const matching = await ConversationMemberModel.aggregate<{ _id: string }>([
+      { $match: { userId: { $in: sorted } } },
+      { $group: { _id: "$conversationId", users: { $addToSet: "$userId" }, count: { $sum: 1 } } },
+      { $match: { count: sorted.length, users: { $all: sorted } } }
+    ]);
+
+    return matching[0]?._id ?? null;
   }
 
   async isMember(conversationId: string, userId: string): Promise<boolean> {
