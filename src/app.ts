@@ -17,10 +17,14 @@ import { MongoConnection } from "#infra/db/MongoConnection.js";
 import { RedisPubSubClient } from "#infra/redis/RedisPubSubClient.js";
 import { JwtIdentityAdapter } from "#integrations/auth/IdentityAdapter.jwt.js";
 import { InMemoryEventBusStub } from "#integrations/events/EventBus.stub.js";
+import { ExternalEventDeliverySubscriber } from "#integrations/events/ExternalEventDeliverySubscriber.js";
 import { AmqpRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.amqp.js";
 import { DisabledRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.disabled.js";
 import { ProtoGrpcBridge } from "#integrations/rpc/GrpcBridge.client.js";
 import { DisabledGrpcBridge } from "#integrations/rpc/GrpcBridge.disabled.js";
+import { ChatWsCommandHandler } from "#application/ws/ChatWsCommandHandler.js";
+import { ChatDomainEventSubscriber } from "#ws/ChatDomainEventSubscriber.js";
+import { ChatEventBroadcaster } from "#ws/ChatEventBroadcaster.js";
 import { ChatEventsGateway } from "#ws/ChatEventsGateway.js";
 import { ConversationRoomRegistry } from "#ws/ConversationRoomRegistry.js";
 import { EventSerializer } from "#ws/EventSerializer.js";
@@ -106,6 +110,12 @@ export async function createApplication(
     serializer
   );
   await distributedRoomEvents.start();
+  const wsBroadcaster = new ChatEventBroadcaster(
+    roomRegistry,
+    serializer,
+    distributedRoomEvents
+  );
+  new ChatDomainEventSubscriber(eventBus, wsBroadcaster).start();
 
   const contextFactory = new GraphQLContextFactory(authenticatedIdentityAdapter, {
     conversationService,
@@ -118,17 +128,7 @@ export async function createApplication(
     readStateService
   });
 
-  for (const eventName of [
-    "chat.message.created",
-    "chat.message.reaction.created",
-    "chat.message.reaction.removed",
-    "chat.read_state.updated"
-  ]) {
-    eventBus.subscribe(eventName, async (event: { name: string; payload: unknown }) => {
-      await rabbitMqPublisher.publish(event.name, event.payload);
-      await grpcBridge.notify(event.name, event.payload);
-    });
-  }
+  new ExternalEventDeliverySubscriber(eventBus, rabbitMqPublisher, grpcBridge).start();
 
   const apolloServer = new ApolloServer({
     typeDefs,
@@ -175,11 +175,8 @@ export async function createApplication(
     new SocketAuthMiddleware(authenticatedIdentityAdapter),
     roomRegistry,
     serializer,
-    messageService,
-    readStateService,
-    conversationService,
-    eventBus,
-    distributedRoomEvents
+    new ChatWsCommandHandler(conversationService, messageService, readStateService),
+    wsBroadcaster
   );
 
   return {

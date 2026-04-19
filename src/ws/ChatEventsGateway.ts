@@ -3,20 +3,16 @@ import http from "http";
 import { BaseError } from "@yzay-network/common/errors";
 import WebSocket, { WebSocketServer } from "ws";
 
+import { ChatWsCommandHandler } from "#application/ws/ChatWsCommandHandler.js";
 import { ConversationRoomRegistry } from "./ConversationRoomRegistry.js";
 import { wsEventNames } from "./eventNames.js";
 import { EventSerializer } from "./EventSerializer.js";
-import { RedisRoomEventBridge } from "./RedisRoomEventBridge.js";
 import { SocketAuthMiddleware } from "./SocketAuthMiddleware.js";
 
-import { ConversationService } from "#domain/conversations/services/ConversationService.js";
-import { MessageService } from "#domain/messages/services/MessageService.js";
-import { EventBus } from "#domain/ports/EventBus.js";
 import { MediaAttachment } from "#domain/ports/MediaAdapter.js";
-import { ReadStateService } from "#domain/read-state/services/ReadStateService.js";
-import { createTypingEvent } from "#domain/typing/typingEvents.js";
 import { Logger } from "#infra/logger/Logger.js";
 import { Actor } from "#shared/types/Actor.js";
+import { ChatEventBroadcaster } from "#ws/ChatEventBroadcaster.js";
 
 export class ChatEventsGateway {
   private static readonly AUTH_TIMEOUT_MS = 10_000;
@@ -32,11 +28,8 @@ export class ChatEventsGateway {
     private readonly socketAuthMiddleware: SocketAuthMiddleware,
     private readonly roomRegistry: ConversationRoomRegistry,
     private readonly serializer: EventSerializer,
-    private readonly messageService: MessageService,
-    private readonly readStateService: ReadStateService,
-    private readonly conversationService: ConversationService,
-    private readonly eventBus: EventBus,
-    private readonly distributedRoomEvents?: RedisRoomEventBridge
+    private readonly wsCommandHandler: ChatWsCommandHandler,
+    private readonly broadcaster: ChatEventBroadcaster
   ) {
     this.wsServer = new WebSocketServer({ noServer: true });
 
@@ -52,19 +45,6 @@ export class ChatEventsGateway {
     });
 
     this.wsServer.on("connection", (socket) => this.onConnection(socket));
-    this.registerDomainEventSubscribers();
-  }
-
-  private registerDomainEventSubscribers(): void {
-    this.eventBus.subscribe("chat.message.created", (event) => {
-      const payload = event.payload as { conversationId: string; message: unknown };
-      void this.broadcastConversationEvent(payload.conversationId, "message:new", payload);
-    });
-
-    this.eventBus.subscribe("chat.read_state.updated", (event) => {
-      const payload = event.payload as { conversationId: string; userId: string; lastReadMessageId: string | null };
-      void this.broadcastConversationEvent(payload.conversationId, "conversation:read", payload);
-    });
   }
 
   private onConnection(socket: WebSocket): void {
@@ -123,9 +103,9 @@ export class ChatEventsGateway {
       case wsEventNames.conversationJoin: {
         const actor = this.requireActor(socket);
         const conversationId = this.readRequiredString(message.payload, "conversationId");
-        await this.conversationService.assertConversationReadable(conversationId, actor);
+        const joined = await this.wsCommandHandler.joinConversation(actor, conversationId);
         this.roomRegistry.join(conversationId, socket);
-        socket.send(this.serializer.serialize("conversation:joined", { conversationId }));
+        socket.send(this.serializer.serialize("conversation:joined", joined));
         return;
       }
 
@@ -134,7 +114,7 @@ export class ChatEventsGateway {
         const conversationId = this.readRequiredString(message.payload, "conversationId");
         const text = this.readOptionalString(message.payload, "text") ?? "";
         const attachments = this.readAttachments(message.payload);
-        const sent = await this.messageService.sendMessage(actor, {
+        const sent = await this.wsCommandHandler.sendMessage(actor, {
           conversationId,
           text,
           attachments
@@ -147,11 +127,10 @@ export class ChatEventsGateway {
         const actor = this.requireActor(socket);
         const conversationId = this.readRequiredString(message.payload, "conversationId");
         const messageId = this.readOptionalString(message.payload, "messageId") ?? null;
-        const state = await this.readStateService.markConversationRead(
-          actor,
+        const state = await this.wsCommandHandler.markConversationRead(actor, {
           conversationId,
           messageId
-        );
+        });
         socket.send(this.serializer.serialize("conversation:read:accepted", state));
         return;
       }
@@ -159,11 +138,11 @@ export class ChatEventsGateway {
       case wsEventNames.typingStart: {
         const actor = this.requireActor(socket);
         const conversationId = this.readRequiredString(message.payload, "conversationId");
-        await this.conversationService.assertConversationWritable(conversationId, actor);
-        await this.broadcastConversationEvent(
-          conversationId,
-          "typing:start",
-          createTypingEvent(actor, conversationId, "typing:start")
+        const typing = await this.wsCommandHandler.startTyping(actor, conversationId);
+        await this.broadcaster.broadcastConversationEvent(
+          typing.conversationId,
+          typing.eventType,
+          typing.payload
         );
         return;
       }
@@ -171,11 +150,11 @@ export class ChatEventsGateway {
       case wsEventNames.typingStop: {
         const actor = this.requireActor(socket);
         const conversationId = this.readRequiredString(message.payload, "conversationId");
-        await this.conversationService.assertConversationWritable(conversationId, actor);
-        await this.broadcastConversationEvent(
-          conversationId,
-          "typing:stop",
-          createTypingEvent(actor, conversationId, "typing:stop")
+        const typing = await this.wsCommandHandler.stopTyping(actor, conversationId);
+        await this.broadcaster.broadcastConversationEvent(
+          typing.conversationId,
+          typing.eventType,
+          typing.payload
         );
         return;
       }
@@ -231,31 +210,6 @@ export class ChatEventsGateway {
         thumbnailUrl:
           typeof attachment.thumbnailUrl === "string" ? attachment.thumbnailUrl : undefined
       }));
-  }
-
-  private async broadcastConversationEvent<TPayload>(
-    conversationId: string,
-    eventType: string,
-    payload: TPayload
-  ): Promise<void> {
-    this.roomRegistry.broadcast(
-      conversationId,
-      this.serializer.serialize(eventType, payload)
-    );
-
-    try {
-      await this.distributedRoomEvents?.publish({
-        conversationId,
-        type: eventType,
-        payload
-      });
-    } catch (error) {
-      this.logger.warn("Distributed room event publish failed", {
-        eventType,
-        conversationId,
-        message: error instanceof Error ? error.message : String(error)
-      });
-    }
   }
 
   private serializeWsError(error: unknown): string {
