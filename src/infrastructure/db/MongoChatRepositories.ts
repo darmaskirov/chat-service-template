@@ -1,5 +1,5 @@
 import { BaseMongoRepository } from "@yzay-network/common/mongo";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 
 import {
   ConversationMemberModel,
@@ -21,6 +21,7 @@ import { MessageRepository } from "#domain/messages/repositories/MessageReposito
 import { ReadState } from "#domain/read-state/entities/ReadState.js";
 import { ReadStateRepository } from "#domain/read-state/repositories/ReadStateRepository.js";
 import { MediaAttachment } from "#integrations/media/MediaAdapter.js";
+import { TransactionContext } from "#shared/persistence/TransactionContext.js";
 import { toCursorPage } from "#shared/utils/cursorPagination.js";
 
 interface ConversationDocument {
@@ -77,6 +78,10 @@ interface MessageReactionDocument {
 
 function toIso(value?: Date | string | null): string | undefined {
   return value ? new Date(value).toISOString() : undefined;
+}
+
+function getSession(context?: TransactionContext): ClientSession | undefined {
+  return context?.session as ClientSession | undefined;
 }
 
 function toConversation(document: ConversationDocument): Conversation {
@@ -192,7 +197,7 @@ export class MongoConversationRepository
     return document ? toConversation(document) : null;
   }
 
-  async save(conversation: Conversation): Promise<Conversation> {
+  async save(conversation: Conversation, context?: TransactionContext): Promise<Conversation> {
     await ConversationModel.updateOne(
       { id: conversation.id },
       {
@@ -214,7 +219,7 @@ export class MongoConversationRepository
           lastMessageAt: conversation.lastMessageAt ? new Date(conversation.lastMessageAt) : undefined
         }
       },
-      { upsert: true }
+      { upsert: true, session: getSession(context) }
     );
 
     return conversation;
@@ -273,7 +278,7 @@ export class MongoConversationMemberRepository
     return document ? toConversationMember(document) : null;
   }
 
-  async saveMany(members: ConversationMember[]): Promise<void> {
+  async saveMany(members: ConversationMember[], context?: TransactionContext): Promise<void> {
     if (!members.length) {
       return;
     }
@@ -298,36 +303,60 @@ export class MongoConversationMemberRepository
           },
           upsert: true
         }
-      }))
+      })),
+      { session: getSession(context) }
     );
   }
 
-  async removeMember(conversationId: string, userId: string): Promise<void> {
-    await ConversationMemberModel.deleteOne({ conversationId, userId });
+  async removeMember(
+    conversationId: string,
+    userId: string,
+    context?: TransactionContext
+  ): Promise<void> {
+    await ConversationMemberModel.deleteOne(
+      { conversationId, userId },
+      { session: getSession(context) }
+    );
   }
 
-  async hideConversation(conversationId: string, userId: string, hiddenAt: string): Promise<void> {
+  async hideConversation(
+    conversationId: string,
+    userId: string,
+    hiddenAt: string,
+    context?: TransactionContext
+  ): Promise<void> {
     await ConversationMemberModel.updateOne(
       { conversationId, userId },
-      { $set: { hiddenAt: new Date(hiddenAt) } }
+      { $set: { hiddenAt: new Date(hiddenAt) } },
+      { session: getSession(context) }
     );
   }
 
-  async restoreConversation(conversationId: string, userId: string): Promise<void> {
+  async restoreConversation(
+    conversationId: string,
+    userId: string,
+    context?: TransactionContext
+  ): Promise<void> {
     await ConversationMemberModel.updateOne(
       { conversationId, userId },
-      { $unset: { hiddenAt: "" } }
+      { $unset: { hiddenAt: "" } },
+      { session: getSession(context) }
     );
   }
 
-  async restoreConversationForUsers(conversationId: string, userIds: string[]): Promise<void> {
+  async restoreConversationForUsers(
+    conversationId: string,
+    userIds: string[],
+    context?: TransactionContext
+  ): Promise<void> {
     if (!userIds.length) {
       return;
     }
 
     await ConversationMemberModel.updateMany(
       { conversationId, userId: { $in: userIds } },
-      { $unset: { hiddenAt: "" } }
+      { $unset: { hiddenAt: "" } },
+      { session: getSession(context) }
     );
   }
 
@@ -335,7 +364,8 @@ export class MongoConversationMemberRepository
     conversationId: string,
     userId: string,
     messageId: string,
-    participantIds: string[]
+    participantIds: string[],
+    context?: TransactionContext
   ): Promise<void> {
     const operations: mongoose.AnyBulkWriteOperation[] = [
       {
@@ -358,17 +388,21 @@ export class MongoConversationMemberRepository
       });
     }
 
-    await ConversationMemberModel.bulkWrite(operations);
+    await ConversationMemberModel.bulkWrite(operations, {
+      session: getSession(context)
+    });
   }
 
   async updateLastReadMessageId(
     conversationId: string,
     userId: string,
-    lastReadMessageId: string | null
+    lastReadMessageId: string | null,
+    context?: TransactionContext
   ): Promise<void> {
     await ConversationMemberModel.updateOne(
       { conversationId, userId },
-      { $set: { lastReadMessageId: lastReadMessageId ?? undefined } }
+      { $set: { lastReadMessageId: lastReadMessageId ?? undefined } },
+      { session: getSession(context) }
     );
   }
 }
@@ -423,7 +457,7 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
     return Boolean(await MessageModel.exists({ id: messageId, conversationId }));
   }
 
-  async save(message: Message): Promise<Message> {
+  async save(message: Message, context?: TransactionContext): Promise<Message> {
     await MessageModel.updateOne(
       { id: message.id },
       {
@@ -438,7 +472,7 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
           deletedAt: message.deletedAt ? new Date(message.deletedAt) : undefined
         }
       },
-      { upsert: true }
+      { upsert: true, session: getSession(context) }
     );
 
     return message;
@@ -569,7 +603,7 @@ export class MongoReadStateRepository
     return documents.map(toReadState);
   }
 
-  async save(readState: ReadState): Promise<ReadState> {
+  async save(readState: ReadState, context?: TransactionContext): Promise<ReadState> {
     await ReadStateModel.updateOne(
       { conversationId: readState.conversationId, userId: readState.userId },
       {
@@ -580,7 +614,7 @@ export class MongoReadStateRepository
           updatedAt: new Date(readState.updatedAt)
         }
       },
-      { upsert: true }
+      { upsert: true, session: getSession(context) }
     );
 
     return readState;

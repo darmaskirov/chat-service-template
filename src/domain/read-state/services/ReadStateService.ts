@@ -7,6 +7,7 @@ import { ReadState } from "../entities/ReadState.js";
 import { ReadStateRepository } from "../repositories/ReadStateRepository.js";
 
 import { EventBus } from "#integrations/events/EventBus.js";
+import { TransactionManager } from "#shared/persistence/TransactionManager.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 
@@ -16,7 +17,8 @@ export class ReadStateService {
     private readonly readStateRepository: ReadStateRepository,
     private readonly messageRepository: MessageRepository,
     private readonly conversationService: ConversationService,
-    private readonly eventBus: EventBus
+    private readonly eventBus: EventBus,
+    private readonly transactionManager: TransactionManager
   ) {}
 
   async markConversationRead(
@@ -37,8 +39,17 @@ export class ReadStateService {
     }
 
     const state = new ReadState(conversationId, actor.userId, messageId, nowIso());
-    await this.readStateRepository.save(state);
-    await this.memberRepository.updateLastReadMessageId(conversationId, actor.userId, messageId);
+    await this.transactionManager.runInTransaction(async (transaction) => {
+      await Promise.all([
+        this.readStateRepository.save(state, transaction),
+        this.memberRepository.updateLastReadMessageId(
+          conversationId,
+          actor.userId,
+          messageId,
+          transaction
+        )
+      ]);
+    });
 
     await this.eventBus.publish({
       name: "chat.read_state.updated",

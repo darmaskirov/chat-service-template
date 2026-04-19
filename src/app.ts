@@ -39,6 +39,7 @@ import {
   MongoMessageReactionRepository,
   MongoReadStateRepository
 } from "#infra/db/MongoChatRepositories.js";
+import { MongoChatTransactionManager } from "#infra/db/MongoChatTransactionManager.js";
 import { MongoConnection } from "#infra/db/MongoConnection.js";
 import { RedisPubSubClient } from "#infra/redis/RedisPubSubClient.js";
 import { JwtIdentityAdapter } from "#integrations/auth/IdentityAdapter.jwt.js";
@@ -95,6 +96,7 @@ export async function createApplication(
   const messageRepository = new MongoMessageRepository(mongo.connection);
   const messageReactionRepository = new MongoMessageReactionRepository(mongo.connection);
   const readStateRepository = new MongoReadStateRepository(mongo.connection);
+  const transactionManager = new MongoChatTransactionManager(mongo.connection);
 
   const legacyCoreClient = new LegacyCoreClient({
     baseUrl: appEnv.legacyCoreBaseUrl,
@@ -171,7 +173,8 @@ export async function createApplication(
     mediaAdapter,
     socialGraphAdapter,
     notificationAdapter,
-    eventBus
+    eventBus,
+    transactionManager
   );
   const reactionService = new ReactionService(
     messageRepository,
@@ -186,7 +189,8 @@ export async function createApplication(
     readStateRepository,
     messageRepository,
     conversationService,
-    eventBus
+    eventBus,
+    transactionManager
   );
 
   const typingService = new TypingService();

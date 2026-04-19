@@ -14,6 +14,7 @@ import { EventBus } from "#integrations/events/EventBus.js";
 import { MediaAdapter, MediaAttachment } from "#integrations/media/MediaAdapter.js";
 import { NotificationAdapter } from "#integrations/notifications/NotificationAdapter.js";
 import { SocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.js";
+import { TransactionManager } from "#shared/persistence/TransactionManager.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";
@@ -34,7 +35,8 @@ export class MessageService {
     private readonly mediaAdapter: MediaAdapter,
     private readonly socialGraphAdapter: SocialGraphAdapter,
     private readonly notificationAdapter: NotificationAdapter,
-    private readonly eventBus: EventBus
+    private readonly eventBus: EventBus,
+    private readonly transactionManager: TransactionManager
   ) {}
 
   async listMessages(
@@ -87,22 +89,25 @@ export class MessageService {
       nowIso()
     );
 
-    await this.messageRepository.save(message);
-
     conversation.updatedAt = message.createdAt;
     conversation.lastMessageAt = message.createdAt;
-    await Promise.all([
-      this.conversationRepository.save(conversation),
-      this.readStateRepository.save(
-        new ReadState(conversation.id, actor.userId, message.id, message.createdAt)
-      ),
-      this.conversationMemberRepository.markMessageSent(
-        conversation.id,
-        actor.userId,
-        message.id,
-        members.map((member) => member.userId)
-      )
-    ]);
+    await this.transactionManager.runInTransaction(async (transaction) => {
+      await this.messageRepository.save(message, transaction);
+      await Promise.all([
+        this.conversationRepository.save(conversation, transaction),
+        this.readStateRepository.save(
+          new ReadState(conversation.id, actor.userId, message.id, message.createdAt),
+          transaction
+        ),
+        this.conversationMemberRepository.markMessageSent(
+          conversation.id,
+          actor.userId,
+          message.id,
+          members.map((member) => member.userId),
+          transaction
+        )
+      ]);
+    });
 
     await this.notificationAdapter.publishNewMessage(conversation.id, message.id);
     await this.eventBus.publish({

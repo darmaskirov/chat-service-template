@@ -1,5 +1,7 @@
 import { Message } from "../entities/Message.js";
 
+import { TransactionContext } from "#shared/persistence/TransactionContext.js";
+
 export interface MessageRepository {
   listByConversationId(
     conversationId: string,
@@ -8,7 +10,7 @@ export interface MessageRepository {
   ): Promise<{ items: Message[]; nextCursor: string | null }>;
   findById(messageId: string): Promise<Message | null>;
   existsInConversation(messageId: string, conversationId: string): Promise<boolean>;
-  save(message: Message): Promise<Message>;
+  save(message: Message, context?: TransactionContext): Promise<Message>;
   countUnreadAfter(
     conversationId: string,
     lastReadMessageId: string | null,
