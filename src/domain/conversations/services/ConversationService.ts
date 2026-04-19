@@ -48,7 +48,11 @@ export class ConversationService {
     const membershipConversations = await this.conversationRepository.listByIds(
       visibleMemberships.map((membership) => membership.conversationId)
     );
-    const conversations = this.dedupeConversations(membershipConversations);
+    const publicationBoundConversations = await this.conversationRepository.listPublicationBound();
+    const conversations = this.dedupeConversations([
+      ...membershipConversations,
+      ...publicationBoundConversations
+    ]);
     const publicationPolicyCache = new Map<
       string,
       Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>

@@ -129,6 +129,16 @@ export class MongoConversationRepository
     return documents.map(toConversation);
   }
 
+  async listPublicationBound(): Promise<Conversation[]> {
+    const documents = (await ConversationModel.find({
+      "source.type": "publication"
+    })
+      .sort({ lastMessageAt: -1, updatedAt: -1 })
+      .lean()) as unknown as ConversationDocument[];
+
+    return documents.map(toConversation);
+  }
+
   async save(conversation: Conversation, context?: TransactionContext): Promise<Conversation> {
     await ConversationModel.updateOne(
       { id: conversation.id },

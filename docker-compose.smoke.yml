@@ -2,9 +2,40 @@ services:
   mongo:
     image: mongo:7
     container_name: yzay-network-chats-smoke-mongo
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo-init:
+    image: mongo:7
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - bash
+      - -lc
+      - |
+        mongosh "mongodb://mongo:27017/admin" --quiet --eval '
+          try {
+            rs.status();
+          } catch (error) {
+            rs.initiate({
+              _id: "rs0",
+              members: [{ _id: 0, host: "mongo:27017" }]
+            });
+          }
+
+          while (!db.hello().isWritablePrimary) {
+            sleep(1000);
+          }
+        '
 
   redis:
     image: redis:7-alpine

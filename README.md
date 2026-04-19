@@ -153,7 +153,7 @@ GRPC_METHOD_NAME=NotifyChatEvent
 If you use the bundled Docker smoke Mongo instead of a local Mongo instance, use:
 
 ```env
-MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats
+MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats?replicaSet=rs0&directConnection=true
 ```
 
 To enable Redis pub/sub fan-out locally:
@@ -290,7 +290,13 @@ Current enforcement semantics:
 npm install
 ```
 
-2. Start MongoDB with one of these options:
+2. Build once before local development:
+
+```bash
+npm run build
+```
+
+3. Start MongoDB with one of these options:
 
 Use your own local Mongo on `27017`, or start the bundled Docker Mongo and Redis:
 
@@ -298,7 +304,9 @@ Use your own local Mongo on `27017`, or start the bundled Docker Mongo and Redis
 npm run smoke:mongo:up
 ```
 
-3. Start in dev mode:
+The bundled Docker Mongo is bootstrapped as a single-node replica set because write paths use MongoDB transactions.
+
+4. Start in dev mode:
 
 ```bash
 npm run dev
@@ -316,20 +324,26 @@ If you also want Redis-backed distributed room broadcasts during local developme
 REDIS_ENABLED=true REDIS_URL=redis://127.0.0.1:6380 npm run dev:docker-mongo
 ```
 
-4. Or build/start:
+5. Or build/start:
 
 ```bash
 npm run build
 npm start
 ```
 
-5. Health check:
+If you use the bundled Docker Mongo on `27018`, run:
+
+```bash
+npm run start:docker-mongo
+```
+
+6. Health check:
 
 ```bash
 curl http://127.0.0.1:4100/health
 ```
 
-6. Stop the bundled Docker Mongo when done:
+7. Stop the bundled Docker Mongo when done:
 
 ```bash
 npm run smoke:mongo:down

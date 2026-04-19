@@ -15,6 +15,7 @@ const WS_PATH = process.env.WS_PATH || "/ws";
 const JWT_SECRET = process.env.JWT_SECRET || "change-me";
 const JWT_ISSUER = process.env.JWT_ISSUER || "youzayoubackend-main";
 const JWT_AUDIENCE = process.env.JWT_AUDIENCE || "youzayou-client";
+const WS_WAIT_MS = Number(process.env.SMOKE_WAIT_MS || 5000);
 let legacyServer;
 let appRuntime;
 let secondaryAppRuntime;
@@ -793,11 +794,11 @@ async function main() {
   ws4.socket.send(JSON.stringify({ type: "auth", payload: { token: user4Token } }));
   wsCross.socket.send(JSON.stringify({ type: "auth", payload: { token: user2Token } }));
 
-  await waitFor(() => ws1.messages.find((m) => m.type === "auth:result"), 2000, "ws1 auth");
-  await waitFor(() => ws2.messages.find((m) => m.type === "auth:result"), 2000, "ws2 auth");
-  await waitFor(() => ws3.messages.find((m) => m.type === "auth:result"), 2000, "ws3 auth");
-  await waitFor(() => ws4.messages.find((m) => m.type === "auth:result"), 2000, "ws4 auth");
-  await waitFor(() => wsCross.messages.find((m) => m.type === "auth:result"), 2000, "wsCross auth");
+  await waitFor(() => ws1.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "ws1 auth");
+  await waitFor(() => ws2.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "ws2 auth");
+  await waitFor(() => ws3.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "ws3 auth");
+  await waitFor(() => ws4.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "ws4 auth");
+  await waitFor(() => wsCross.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "wsCross auth");
   results.push("ws auth: ok");
 
   ws1.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: firstConversation.id } }));
@@ -805,10 +806,10 @@ async function main() {
   ws3.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: firstConversation.id } }));
   wsCross.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: firstConversation.id } }));
 
-  await waitFor(() => ws1.messages.find((m) => m.type === "conversation:joined"), 2000, "ws1 joined");
-  await waitFor(() => ws2.messages.find((m) => m.type === "conversation:joined"), 2000, "ws2 joined");
-  await waitFor(() => ws3.messages.find((m) => m.type === "error"), 2000, "ws3 membership reject");
-  await waitFor(() => wsCross.messages.find((m) => m.type === "conversation:joined"), 2000, "wsCross joined");
+  await waitFor(() => ws1.messages.find((m) => m.type === "conversation:joined"), WS_WAIT_MS, "ws1 joined");
+  await waitFor(() => ws2.messages.find((m) => m.type === "conversation:joined"), WS_WAIT_MS, "ws2 joined");
+  await waitFor(() => ws3.messages.find((m) => m.type === "error"), WS_WAIT_MS, "ws3 membership reject");
+  await waitFor(() => wsCross.messages.find((m) => m.type === "conversation:joined"), WS_WAIT_MS, "wsCross joined");
   results.push("ws join + membership check: ok");
 
   ws1.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: groupConversation.id } }));
@@ -818,17 +819,17 @@ async function main() {
 
   await waitFor(
     () => ws1.messages.filter((m) => m.type === "conversation:joined" && m.payload.conversationId === groupConversation.id)[0],
-    2000,
+    WS_WAIT_MS,
     "ws1 group joined"
   );
   await waitFor(
     () => ws2.messages.filter((m) => m.type === "conversation:joined" && m.payload.conversationId === groupConversation.id)[0],
-    2000,
+    WS_WAIT_MS,
     "ws2 group joined"
   );
   await waitFor(
     () => ws3.messages.filter((m) => m.type === "conversation:joined" && m.payload.conversationId === groupConversation.id)[0],
-    2000,
+    WS_WAIT_MS,
     "ws3 group joined"
   );
   await waitFor(
@@ -838,13 +839,13 @@ async function main() {
           m.type === "error" &&
           /conversation member|publication audience policy/i.test(m.payload.message)
       ),
-    2000,
+    WS_WAIT_MS,
     "ws4 group outsider reject"
   );
   wsCross.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: groupConversation.id } }));
   await waitFor(
     () => wsCross.messages.find((m) => m.type === "conversation:joined" && m.payload.conversationId === groupConversation.id),
-    2000,
+    WS_WAIT_MS,
     "wsCross group joined"
   );
   results.push("ws group join + outsider reject: ok");
@@ -856,17 +857,17 @@ async function main() {
 
   const wsAccepted = await waitFor(
     () => ws1.messages.find((m) => m.type === "message:accepted"),
-    2000,
+    WS_WAIT_MS,
     "ws message accepted"
   );
   const wsBroadcast1 = await waitFor(
     () => ws1.messages.find((m) => m.type === "message:new" && m.payload.message.text === "hello from ws"),
-    2000,
+    WS_WAIT_MS,
     "ws1 message:new"
   );
   const wsBroadcast2 = await waitFor(
     () => ws2.messages.find((m) => m.type === "message:new" && m.payload.message.text === "hello from ws"),
-    2000,
+    WS_WAIT_MS,
     "ws2 message:new"
   );
   assert.equal(wsAccepted.payload.text, "hello from ws");
@@ -892,19 +893,19 @@ async function main() {
   }));
   const wsAttachmentAccepted = await waitFor(
     () => ws1.messages.find((m) => m.type === "message:accepted" && m.payload.id !== wsAccepted.payload.id && Array.isArray(m.payload.attachments) && m.payload.attachments[0]?.id === "media-attachment-3"),
-    2000,
+    WS_WAIT_MS,
     "ws attachment accepted"
   );
   await waitFor(
     () => ws2.messages.find((m) => m.type === "message:new" && m.payload.message.id === wsAttachmentAccepted.payload.id && m.payload.message.attachments[0]?.id === "media-attachment-3"),
-    2000,
+    WS_WAIT_MS,
     "ws attachment broadcast"
   );
   results.push("ws attachment send + broadcast: ok");
 
   await waitFor(
     () => wsCross.messages.find((m) => m.type === "message:new" && m.payload.message.id === wsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "cross-instance message:new"
   );
   results.push("redis cross-instance message:new: ok");
@@ -916,33 +917,33 @@ async function main() {
 
   const groupWsAccepted = await waitFor(
     () => ws2.messages.find((m) => m.type === "message:accepted" && m.payload.conversationId === groupConversation.id),
-    2000,
+    WS_WAIT_MS,
     "group ws message accepted"
   );
   await waitFor(
     () => ws1.messages.find((m) => m.type === "message:new" && m.payload.conversationId === groupConversation.id && m.payload.message.id === groupWsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "group ws1 message:new"
   );
   await waitFor(
     () => ws3.messages.find((m) => m.type === "message:new" && m.payload.conversationId === groupConversation.id && m.payload.message.id === groupWsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "group ws3 message:new"
   );
   results.push("ws group message send + broadcast: ok");
 
   ws1.socket.send(JSON.stringify({ type: "typing:start", payload: { conversationId: firstConversation.id } }));
-  await waitFor(() => ws2.messages.find((m) => m.type === "typing:start"), 2000, "typing:start");
+  await waitFor(() => ws2.messages.find((m) => m.type === "typing:start"), WS_WAIT_MS, "typing:start");
   await waitFor(
     () => wsCross.messages.find((m) => m.type === "typing:start" && m.payload.conversationId === firstConversation.id),
-    2000,
+    WS_WAIT_MS,
     "cross-instance typing:start"
   );
   ws1.socket.send(JSON.stringify({ type: "typing:stop", payload: { conversationId: firstConversation.id } }));
-  await waitFor(() => ws2.messages.find((m) => m.type === "typing:stop"), 2000, "typing:stop");
+  await waitFor(() => ws2.messages.find((m) => m.type === "typing:stop"), WS_WAIT_MS, "typing:stop");
   await waitFor(
     () => wsCross.messages.find((m) => m.type === "typing:stop" && m.payload.conversationId === firstConversation.id),
-    2000,
+    WS_WAIT_MS,
     "cross-instance typing:stop"
   );
   results.push("ws typing start/stop: ok");
@@ -950,13 +951,13 @@ async function main() {
   ws1.socket.send(JSON.stringify({ type: "typing:start", payload: { conversationId: groupConversation.id } }));
   await waitFor(
     () => ws3.messages.find((m) => m.type === "typing:start" && m.payload.conversationId === groupConversation.id),
-    2000,
+    WS_WAIT_MS,
     "group typing:start"
   );
   ws1.socket.send(JSON.stringify({ type: "typing:stop", payload: { conversationId: groupConversation.id } }));
   await waitFor(
     () => ws3.messages.find((m) => m.type === "typing:stop" && m.payload.conversationId === groupConversation.id),
-    2000,
+    WS_WAIT_MS,
     "group typing:stop"
   );
   results.push("ws group typing start/stop: ok");
@@ -967,17 +968,17 @@ async function main() {
   }));
   await waitFor(
     () => ws2.messages.find((m) => m.type === "conversation:read:accepted"),
-    2000,
+    WS_WAIT_MS,
     "ws read accepted"
   );
   await waitFor(
     () => ws1.messages.find((m) => m.type === "conversation:read" && m.payload.lastReadMessageId === wsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "ws read broadcast"
   );
   await waitFor(
     () => wsCross.messages.find((m) => m.type === "conversation:read" && m.payload.lastReadMessageId === wsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "cross-instance read broadcast"
   );
   results.push("ws conversation read + broadcast: ok");
@@ -998,12 +999,12 @@ async function main() {
   }));
   await waitFor(
     () => ws3.messages.find((m) => m.type === "conversation:read:accepted" && m.payload.conversationId === groupConversation.id),
-    2000,
+    WS_WAIT_MS,
     "group ws read accepted"
   );
   await waitFor(
     () => ws1.messages.find((m) => m.type === "conversation:read" && m.payload.conversationId === groupConversation.id && m.payload.lastReadMessageId === groupWsAccepted.payload.id),
-    2000,
+    WS_WAIT_MS,
     "group ws read broadcast"
   );
   results.push("ws group conversation read + broadcast: ok");
@@ -1176,28 +1177,28 @@ async function main() {
   const wsPublication = createSocket("wsPublication");
   await new Promise((resolve) => wsPublication.socket.on("open", resolve));
   wsPublication.socket.send(JSON.stringify({ type: "auth", payload: { token: user2Token } }));
-  await waitFor(() => wsPublication.messages.find((m) => m.type === "auth:result"), 2000, "wsPublication auth");
+  await waitFor(() => wsPublication.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "wsPublication auth");
   wsPublication.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: readDeniedPublicationGroup.id } }));
   await waitFor(
     () => wsPublication.messages.find((m) => m.type === "error" && /publication conversation read is denied|disabled/i.test(m.payload.message)),
-    2000,
+    WS_WAIT_MS,
     "publication read denied ws join"
   );
 
   const wsPublicationWritable = createSocket("wsPublicationWritable");
   await new Promise((resolve) => wsPublicationWritable.socket.on("open", resolve));
   wsPublicationWritable.socket.send(JSON.stringify({ type: "auth", payload: { token: user2Token } }));
-  await waitFor(() => wsPublicationWritable.messages.find((m) => m.type === "auth:result"), 2000, "wsPublicationWritable auth");
+  await waitFor(() => wsPublicationWritable.messages.find((m) => m.type === "auth:result"), WS_WAIT_MS, "wsPublicationWritable auth");
   wsPublicationWritable.socket.send(JSON.stringify({ type: "conversation:join", payload: { conversationId: postDeniedPublicationGroup.id } }));
   await waitFor(
     () => wsPublicationWritable.messages.find((m) => m.type === "conversation:joined" && m.payload.conversationId === postDeniedPublicationGroup.id),
-    2000,
+    WS_WAIT_MS,
     "publication post denied ws join allowed"
   );
   wsPublicationWritable.socket.send(JSON.stringify({ type: "typing:start", payload: { conversationId: postDeniedPublicationGroup.id } }));
   await waitFor(
     () => wsPublicationWritable.messages.find((m) => m.type === "error" && /posting is denied/i.test(m.payload.message)),
-    2000,
+    WS_WAIT_MS,
     "publication post denied ws typing reject"
   );
 

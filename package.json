@@ -16,17 +16,18 @@
   "description": "Chat microservice MVP skeleton for direct/group conversations with GraphQL and WebSocket transports.",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "dev:docker-mongo": "MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats ts-node-dev --respawn --transpile-only src/server.ts",
+    "dev": "node --watch --loader ts-node/esm src/server.ts",
+    "dev:docker-mongo": "MONGODB_URI='mongodb://127.0.0.1:27018/yzay-network-chats?replicaSet=rs0&directConnection=true' node --watch --loader ts-node/esm src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "start:docker-mongo": "MONGODB_URI='mongodb://127.0.0.1:27018/yzay-network-chats?replicaSet=rs0&directConnection=true' node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint ./src",
     "lint:fix": "eslint ./src --fix",
     "format": "prettier --write \"**/*.{js,ts,json,md}\"",
     "test:tokens": "node scripts/generate-test-tokens.cjs",
     "smoke": "npm run build && node scripts/smoke-test.cjs",
-    "smoke:mongo:up": "docker compose -f docker-compose.smoke.yml up -d mongo redis",
+    "smoke:mongo:up": "docker compose -f docker-compose.smoke.yml up -d mongo redis && docker compose -f docker-compose.smoke.yml run --rm mongo-init",
     "smoke:mongo:down": "docker compose -f docker-compose.smoke.yml down"
   },
   "dependencies": {
@@ -59,7 +60,6 @@
     "eslint-plugin-import": "^2.22.1",
     "globals": "^16.4.0",
     "prettier": "^3.8.3",
-    "ts-node-dev": "^2.0.0",
     "typescript": "^5.8.2"
   }
 }

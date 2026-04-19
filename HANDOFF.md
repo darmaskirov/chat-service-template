@@ -333,7 +333,7 @@ npm run smoke:mongo:up
 Run the full smoke verification:
 
 ```bash
-REDIS_ENABLED=true REDIS_URL=redis://127.0.0.1:6380 MONGODB_URI=mongodb://127.0.0.1:27018/yzay-network-chats npm run smoke
+REDIS_ENABLED=true REDIS_URL=redis://127.0.0.1:6380 MONGODB_URI='mongodb://127.0.0.1:27018/yzay-network-chats?replicaSet=rs0&directConnection=true' npm run smoke
 ```
 
 Stop local Mongo + Redis:
