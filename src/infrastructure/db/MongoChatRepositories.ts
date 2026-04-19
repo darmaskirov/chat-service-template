@@ -251,17 +251,17 @@ export class MongoConversationMemberRepository
   }
 
   async isMember(conversationId: string, userId: string): Promise<boolean> {
-    return (await ConversationMemberModel.countDocuments({ conversationId, userId })) > 0;
+    return Boolean(await ConversationMemberModel.exists({ conversationId, userId }));
   }
 
   async isActiveMember(conversationId: string, userId: string): Promise<boolean> {
-    return (
-      await ConversationMemberModel.countDocuments({
+    return Boolean(
+      await ConversationMemberModel.exists({
         conversationId,
         userId,
         hiddenAt: { $exists: false }
       })
-    ) > 0;
+    );
   }
 
   async findMember(conversationId: string, userId: string): Promise<ConversationMember | null> {
@@ -331,6 +331,36 @@ export class MongoConversationMemberRepository
     );
   }
 
+  async markMessageSent(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+    participantIds: string[]
+  ): Promise<void> {
+    const operations: mongoose.AnyBulkWriteOperation[] = [
+      {
+        updateOne: {
+          filter: { conversationId, userId },
+          update: {
+            $set: { lastReadMessageId: messageId },
+            $unset: { hiddenAt: "" }
+          }
+        }
+      }
+    ];
+
+    if (participantIds.length) {
+      operations.push({
+        updateMany: {
+          filter: { conversationId, userId: { $in: participantIds } },
+          update: { $unset: { hiddenAt: "" } }
+        }
+      });
+    }
+
+    await ConversationMemberModel.bulkWrite(operations);
+  }
+
   async updateLastReadMessageId(
     conversationId: string,
     userId: string,
@@ -387,6 +417,10 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
   async findById(messageId: string): Promise<Message | null> {
     const document = (await MessageModel.findOne({ id: messageId }).lean()) as MessageDocument | null;
     return document ? toMessage(document) : null;
+  }
+
+  async existsInConversation(messageId: string, conversationId: string): Promise<boolean> {
+    return Boolean(await MessageModel.exists({ id: messageId, conversationId }));
   }
 
   async save(message: Message): Promise<Message> {

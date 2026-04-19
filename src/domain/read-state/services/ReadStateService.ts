@@ -27,8 +27,11 @@ export class ReadStateService {
     await this.conversationService.assertConversationReadable(conversationId, actor);
 
     if (messageId) {
-      const message = await this.messageRepository.findById(messageId);
-      if (!message || message.conversationId !== conversationId) {
+      const belongsToConversation = await this.messageRepository.existsInConversation(
+        messageId,
+        conversationId
+      );
+      if (!belongsToConversation) {
         throw new ValidationError("message does not belong to the conversation");
       }
     }

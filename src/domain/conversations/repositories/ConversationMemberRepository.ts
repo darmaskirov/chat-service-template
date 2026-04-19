@@ -12,6 +12,12 @@ export interface ConversationMemberRepository {
   hideConversation(conversationId: string, userId: string, hiddenAt: string): Promise<void>;
   restoreConversation(conversationId: string, userId: string): Promise<void>;
   restoreConversationForUsers(conversationId: string, userIds: string[]): Promise<void>;
+  markMessageSent(
+    conversationId: string,
+    userId: string,
+    messageId: string,
+    participantIds: string[]
+  ): Promise<void>;
   updateLastReadMessageId(
     conversationId: string,
     userId: string,

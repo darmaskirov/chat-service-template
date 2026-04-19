@@ -91,20 +91,18 @@ export class MessageService {
 
     conversation.updatedAt = message.createdAt;
     conversation.lastMessageAt = message.createdAt;
-    await this.conversationRepository.save(conversation);
-
-    await this.readStateRepository.save(
-      new ReadState(conversation.id, actor.userId, message.id, message.createdAt)
-    );
-    await this.conversationMemberRepository.updateLastReadMessageId(
-      conversation.id,
-      actor.userId,
-      message.id
-    );
-    await this.conversationMemberRepository.restoreConversationForUsers(
-      conversation.id,
-      members.map((member) => member.userId)
-    );
+    await Promise.all([
+      this.conversationRepository.save(conversation),
+      this.readStateRepository.save(
+        new ReadState(conversation.id, actor.userId, message.id, message.createdAt)
+      ),
+      this.conversationMemberRepository.markMessageSent(
+        conversation.id,
+        actor.userId,
+        message.id,
+        members.map((member) => member.userId)
+      )
+    ]);
 
     await this.notificationAdapter.publishNewMessage(conversation.id, message.id);
     await this.eventBus.publish({

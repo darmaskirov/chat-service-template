@@ -7,6 +7,7 @@ export interface MessageRepository {
     limit?: number
   ): Promise<{ items: Message[]; nextCursor: string | null }>;
   findById(messageId: string): Promise<Message | null>;
+  existsInConversation(messageId: string, conversationId: string): Promise<boolean>;
   save(message: Message): Promise<Message>;
   countUnreadAfter(
     conversationId: string,
