@@ -2,7 +2,6 @@ import mongoose, { Schema } from "mongoose";
 
 export const conversationSchema = new Schema(
   {
-    id: { type: String, required: true, unique: true, index: true },
     type: { type: String, enum: ["private", "group"], required: true, index: true },
     title: { type: String },
     source: {
@@ -25,7 +24,6 @@ export const conversationSchema = new Schema(
 
 export const conversationMemberSchema = new Schema(
   {
-    id: { type: String, required: true, unique: true, index: true },
     conversationId: { type: String, required: true, index: true },
     userId: { type: String, required: true, index: true },
     role: { type: String, enum: ["owner", "member"], required: true },
@@ -40,7 +38,6 @@ conversationMemberSchema.index({ conversationId: 1, userId: 1 }, { unique: true 
 
 export const messageSchema = new Schema(
   {
-    id: { type: String, required: true, unique: true, index: true },
     conversationId: { type: String, required: true, index: true },
     senderId: { type: String, required: true, index: true },
     text: { type: String, required: true },
@@ -81,7 +78,6 @@ readStateSchema.index({ conversationId: 1, userId: 1 }, { unique: true });
 
 export const messageReactionSchema = new Schema(
   {
-    id: { type: String, required: true, unique: true, index: true },
     messageId: { type: String, required: true, index: true },
     actorId: { type: String, required: true, index: true },
     emoji: { type: String, required: true },

@@ -1,3 +1,5 @@
-export function createId(prefix: string): string {
-  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+import mongoose from "mongoose";
+
+export function createId(_prefix: string): string {
+  return new mongoose.Types.ObjectId().toHexString();
 }

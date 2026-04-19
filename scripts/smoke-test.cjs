@@ -1042,7 +1042,7 @@ async function main() {
   const groupMemberDocs = await ConversationMemberModel.find({ conversationId: groupConversation.id }).lean();
   const groupReadStateDoc = await ReadStateModel.findOne({ conversationId: groupConversation.id, userId: "1003" }).lean();
   const conversationsCount = await ConversationModel.countDocuments();
-  const attachmentMessageDoc = await MessageModel.findOne({ id: attachmentOnlyMessage.id }).lean();
+  const attachmentMessageDoc = await MessageModel.findById(attachmentOnlyMessage.id).lean();
   const messagesCount = await MessageModel.countDocuments({ conversationId: firstConversation.id });
   const groupMessagesCount = await MessageModel.countDocuments({ conversationId: groupConversation.id });
   assert.equal(conversationsCount, 4);

@@ -44,6 +44,10 @@ function getSession(context?: TransactionContext): ClientSession | undefined {
   return context?.session as ClientSession | undefined;
 }
 
+function toObjectId(id: string): mongoose.Types.ObjectId {
+  return new mongoose.Types.ObjectId(id);
+}
+
 function toConversation(document: ConversationDocument): Conversation {
   const source: ConversationSource = {
     type: document.source?.type ?? "native",
@@ -53,7 +57,7 @@ function toConversation(document: ConversationDocument): Conversation {
   };
 
   return {
-    id: document.id,
+    id: document._id.toString(),
     type: document.type,
     createdBy: document.createdBy,
     createdAt: document.createdAt.toISOString(),
@@ -66,7 +70,7 @@ function toConversation(document: ConversationDocument): Conversation {
 
 function toConversationMember(document: ConversationMemberDocument): ConversationMember {
   return {
-    id: document.id,
+    id: document._id.toString(),
     conversationId: document.conversationId,
     userId: document.userId,
     role: document.role,
@@ -78,7 +82,7 @@ function toConversationMember(document: ConversationMemberDocument): Conversatio
 
 function toMessage(document: MessageDocument): Message {
   return {
-    id: document.id,
+    id: document._id.toString(),
     conversationId: document.conversationId,
     senderId: document.senderId,
     text: document.text,
@@ -100,7 +104,7 @@ function toReadState(document: ReadStateDocument): ReadState {
 
 function toMessageReaction(document: MessageReactionDocument): MessageReaction {
   return {
-    id: document.id,
+    id: document._id.toString(),
     messageId: document.messageId,
     actorId: document.actorId,
     emoji: document.emoji,
@@ -117,12 +121,12 @@ export class MongoConversationRepository
   }
 
   async findById(id: string): Promise<Conversation | null> {
-    const document = (await ConversationModel.findOne({ id }).lean()) as ConversationDocument | null;
+    const document = (await ConversationModel.findById(toObjectId(id)).lean()) as ConversationDocument | null;
     return document ? toConversation(document) : null;
   }
 
   async listByIds(ids: string[]): Promise<Conversation[]> {
-    const documents = (await ConversationModel.find({ id: { $in: ids } })
+    const documents = (await ConversationModel.find({ _id: { $in: ids.map((id) => toObjectId(id)) } })
       .sort({ lastMessageAt: -1, updatedAt: -1 })
       .lean()) as unknown as ConversationDocument[];
 
@@ -141,10 +145,9 @@ export class MongoConversationRepository
 
   async save(conversation: Conversation, context?: TransactionContext): Promise<Conversation> {
     await ConversationModel.updateOne(
-      { id: conversation.id },
+      { _id: toObjectId(conversation.id) },
       {
         $set: {
-          id: conversation.id,
           type: conversation.type,
           title: conversation.title,
           source: {
@@ -216,8 +219,16 @@ export class MongoConversationMemberRepository
       {
         $lookup: {
           from: ConversationModel.collection.name,
-          localField: "_id",
-          foreignField: "id",
+          let: { conversationId: "$_id" },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $eq: [{ $toString: "$_id" }, "$$conversationId"]
+                }
+              }
+            }
+          ],
           as: "conversation"
         }
       },
@@ -260,12 +271,10 @@ export class MongoConversationMemberRepository
       members.map((member) => ({
         updateOne: {
           filter: {
-            conversationId: member.conversationId,
-            userId: member.userId
+            _id: toObjectId(member.id)
           },
           update: {
             $set: {
-              id: member.id,
               conversationId: member.conversationId,
               userId: member.userId,
               role: member.role,
@@ -393,7 +402,7 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
     let cursorCreatedAt: Date | undefined;
     if (cursor) {
       const cursorMessage = (await MessageModel.findOne({
-        id: cursor,
+        _id: toObjectId(cursor),
         conversationId
       }).lean()) as MessageDocument | null;
       cursorCreatedAt = cursorMessage?.createdAt;
@@ -422,20 +431,19 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
   }
 
   async findById(messageId: string): Promise<Message | null> {
-    const document = (await MessageModel.findOne({ id: messageId }).lean()) as MessageDocument | null;
+    const document = (await MessageModel.findById(toObjectId(messageId)).lean()) as MessageDocument | null;
     return document ? toMessage(document) : null;
   }
 
   async existsInConversation(messageId: string, conversationId: string): Promise<boolean> {
-    return Boolean(await MessageModel.exists({ id: messageId, conversationId }));
+    return Boolean(await MessageModel.exists({ _id: toObjectId(messageId), conversationId }));
   }
 
   async save(message: Message, context?: TransactionContext): Promise<Message> {
     await MessageModel.updateOne(
-      { id: message.id },
+      { _id: toObjectId(message.id) },
       {
         $set: {
-          id: message.id,
           conversationId: message.conversationId,
           senderId: message.senderId,
           text: message.text,
@@ -459,7 +467,7 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
     let createdAtFilter: Date | undefined;
     if (lastReadMessageId) {
       const lastReadMessage = (await MessageModel.findOne({
-        id: lastReadMessageId,
+        _id: toObjectId(lastReadMessageId),
         conversationId
       }).lean()) as MessageDocument | null;
       createdAtFilter = lastReadMessage?.createdAt;
@@ -495,9 +503,9 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
 
     const lastReadMessages = lastReadMessageIds.length
       ? ((await MessageModel.find(
-          { id: { $in: lastReadMessageIds } },
-          { id: 1, conversationId: 1, createdAt: 1, _id: 0 }
-        ).lean()) as Array<Pick<MessageDocument, "id" | "conversationId" | "createdAt">>)
+          { _id: { $in: lastReadMessageIds.map((id) => toObjectId(id)) } },
+          { conversationId: 1, createdAt: 1 }
+        ).lean()) as Array<Pick<MessageDocument, "_id" | "conversationId" | "createdAt">>)
       : [];
 
     const lastReadMessageByConversationId = new Map(
@@ -624,10 +632,9 @@ export class MongoMessageReactionRepository
 
   async save(reaction: MessageReaction): Promise<MessageReaction> {
     await MessageReactionModel.updateOne(
-      { id: reaction.id },
+      { _id: toObjectId(reaction.id) },
       {
         $set: {
-          id: reaction.id,
           messageId: reaction.messageId,
           actorId: reaction.actorId,
           emoji: reaction.emoji,
@@ -640,6 +647,6 @@ export class MongoMessageReactionRepository
   }
 
   async delete(reactionId: string): Promise<void> {
-    await MessageReactionModel.deleteOne({ id: reactionId });
+    await MessageReactionModel.deleteOne({ _id: toObjectId(reactionId) });
   }
 }
