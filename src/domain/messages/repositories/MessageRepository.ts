@@ -13,4 +13,9 @@ export interface MessageRepository {
     lastReadMessageId: string | null,
     userId: string
   ): Promise<number>;
+  countUnreadByConversationIds(
+    conversationIds: string[],
+    userId: string,
+    lastReadMessageIdsByConversationId: Record<string, string | null | undefined>
+  ): Promise<Map<string, number>>;
 }

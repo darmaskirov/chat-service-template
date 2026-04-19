@@ -36,6 +36,15 @@ export class ConversationService {
   async listForActor(actor: Actor): Promise<ConversationSummary[]> {
     const memberships = await this.memberRepository.listByActorId(actor.userId);
     const visibleMemberships = memberships.filter((membership) => !membership.hiddenAt);
+    const membershipConversationIds = new Set(
+      visibleMemberships.map((membership) => membership.conversationId)
+    );
+    const lastReadMessageIdByConversationId = Object.fromEntries(
+      visibleMemberships.map((membership) => [
+        membership.conversationId,
+        membership.lastReadMessageId ?? null
+      ])
+    );
     const membershipConversations = await this.conversationRepository.listByIds(
       visibleMemberships.map((membership) => membership.conversationId)
     );
@@ -44,11 +53,20 @@ export class ConversationService {
       ...membershipConversations,
       ...publicationConversations
     ]);
+    const publicationPolicyCache = new Map<
+      string,
+      Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>
+    >();
     const readableConversations = (
       await Promise.all(
         conversations.map(async (conversation) => {
           try {
-            await this.assertConversationReadable(conversation, actor);
+            await this.assertPublicationReadableForListing(
+              conversation,
+              actor,
+              membershipConversationIds.has(conversation.id),
+              publicationPolicyCache
+            );
             return conversation;
           } catch {
             return null;
@@ -56,9 +74,40 @@ export class ConversationService {
         })
       )
     ).filter((conversation): conversation is Conversation => Boolean(conversation));
-
-    const summaries = await Promise.all(
-      readableConversations.map(async (conversation) => this.buildSummary(conversation, actor))
+    const readableConversationIds = readableConversations.map((conversation) => conversation.id);
+    const membersByConversationId = this.groupMembersByConversationId(
+      await this.memberRepository.listByConversationIds(readableConversationIds)
+    );
+    const unreadCountByConversationId = await this.messageRepository.countUnreadByConversationIds(
+      readableConversationIds,
+      actor.userId,
+      lastReadMessageIdByConversationId
+    );
+    const peerIds = [...new Set(
+      readableConversations
+        .filter((conversation) => conversation.type === "private")
+        .map((conversation) =>
+          membersByConversationId
+            .get(conversation.id)
+            ?.find((member) => member.userId !== actor.userId)?.userId
+        )
+        .filter((peerId): peerId is string => Boolean(peerId))
+    )];
+    const profilesByUserId = new Map(
+      (peerIds.length ? await this.userProfileAdapter.getProfiles(peerIds) : []).map((profile) => [
+        profile.userId,
+        profile
+      ] as const)
+    );
+    const summaries = readableConversations.map((conversation) =>
+      this.buildSummaryFromListingContext(
+        conversation,
+        actor,
+        membersByConversationId.get(conversation.id) ?? [],
+        lastReadMessageIdByConversationId[conversation.id] ?? null,
+        unreadCountByConversationId.get(conversation.id) ?? 0,
+        profilesByUserId
+      )
     );
 
     return summaries.sort((left, right) => {
@@ -394,6 +443,43 @@ export class ConversationService {
     }
 
     const policy = await this.publicationAdapter.getPublicationConversationPolicy(publicationId);
+    this.assertPublicationPolicyWithResolvedPolicy(actor, operation, isMember, policy);
+  }
+
+  private async assertPublicationReadableForListing(
+    conversation: Conversation,
+    actor: Actor,
+    isMember: boolean,
+    policyCache: Map<string, Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>>
+  ): Promise<void> {
+    if (conversation.source.type !== "publication") {
+      if (!isMember) {
+        throw new PermissionError("actor is not a conversation member");
+      }
+
+      return;
+    }
+
+    const publicationId = conversation.source.sourceId;
+    if (!publicationId) {
+      throw new ValidationError("publication-bound conversation is missing sourceId");
+    }
+
+    let policy = policyCache.get(publicationId);
+    if (policy === undefined) {
+      policy = await this.publicationAdapter.getPublicationConversationPolicy(publicationId);
+      policyCache.set(publicationId, policy);
+    }
+
+    this.assertPublicationPolicyWithResolvedPolicy(actor, "read", isMember, policy);
+  }
+
+  private assertPublicationPolicyWithResolvedPolicy(
+    actor: Actor,
+    operation: "read" | "post",
+    isMember: boolean,
+    policy: Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>
+  ): void {
     if (!policy) {
       throw new PermissionError("publication policy is unavailable for the conversation");
     }
@@ -444,6 +530,71 @@ export class ConversationService {
     }
 
     return [...unique.values()];
+  }
+
+  private groupMembersByConversationId(
+    members: ConversationMember[]
+  ): Map<string, ConversationMember[]> {
+    const membersByConversationId = new Map<string, ConversationMember[]>();
+
+    for (const member of members) {
+      const bucket = membersByConversationId.get(member.conversationId);
+      if (bucket) {
+        bucket.push(member);
+        continue;
+      }
+
+      membersByConversationId.set(member.conversationId, [member]);
+    }
+
+    return membersByConversationId;
+  }
+
+  private buildSummaryFromListingContext(
+    conversation: Conversation,
+    actor: Actor,
+    members: ConversationMember[],
+    lastReadMessageId: string | null,
+    unreadCount: number,
+    profilesByUserId: Map<
+      string,
+      Awaited<ReturnType<UserProfileAdapter["getProfiles"]>>[number]
+    >
+  ): ConversationSummary {
+    let peer: ConversationSummary["peer"];
+    if (conversation.type === "private") {
+      const peerId = members.find((member) => member.userId !== actor.userId)?.userId;
+      const profile = peerId ? profilesByUserId.get(peerId) : undefined;
+      if (profile) {
+        peer = {
+          userId: profile.userId,
+          login: profile.login,
+          displayName: profile.displayName,
+          avatarUrl: profile.avatarUrl
+        };
+      }
+    }
+
+    return {
+      id: conversation.id,
+      type: conversation.type,
+      title: conversation.title,
+      createdBy: conversation.createdBy,
+      createdAt: conversation.createdAt,
+      updatedAt: conversation.updatedAt,
+      lastMessageAt: conversation.lastMessageAt,
+      unreadCount,
+      lastReadMessageId: lastReadMessageId ?? undefined,
+      memberIds: members.map((member) => member.userId),
+      membersCount: members.length,
+      peer,
+      source: {
+        type: conversation.source.type,
+        sourceId: conversation.source.sourceId,
+        transitionedAt: conversation.source.transitionedAt,
+        transitionedBy: conversation.source.transitionedBy
+      }
+    };
   }
 
   private async buildSummary(conversation: Conversation, actor: Actor): Promise<ConversationSummary> {

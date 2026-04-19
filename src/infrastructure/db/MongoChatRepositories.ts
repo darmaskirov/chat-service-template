@@ -234,6 +234,17 @@ export class MongoConversationMemberRepository
     return documents.map(toConversationMember);
   }
 
+  async listByConversationIds(conversationIds: string[]): Promise<ConversationMember[]> {
+    if (!conversationIds.length) {
+      return [];
+    }
+
+    const documents = (await ConversationMemberModel.find({
+      conversationId: { $in: conversationIds }
+    }).lean()) as unknown as ConversationMemberDocument[];
+    return documents.map(toConversationMember);
+  }
+
   async listByActorId(userId: string): Promise<ConversationMember[]> {
     const documents = (await ConversationMemberModel.find({ userId }).lean()) as unknown as ConversationMemberDocument[];
     return documents.map(toConversationMember);
@@ -424,6 +435,82 @@ export class MongoMessageRepository extends BaseMongoRepository implements Messa
     }
 
     return MessageModel.countDocuments(query);
+  }
+
+  async countUnreadByConversationIds(
+    conversationIds: string[],
+    userId: string,
+    lastReadMessageIdsByConversationId: Record<string, string | null | undefined>
+  ): Promise<Map<string, number>> {
+    if (!conversationIds.length) {
+      return new Map();
+    }
+
+    const lastReadMessageIds = [...new Set(
+      Object.values(lastReadMessageIdsByConversationId).filter(
+        (messageId): messageId is string => Boolean(messageId)
+      )
+    )];
+
+    const lastReadMessages = lastReadMessageIds.length
+      ? ((await MessageModel.find(
+          { id: { $in: lastReadMessageIds } },
+          { id: 1, conversationId: 1, createdAt: 1, _id: 0 }
+        ).lean()) as Array<Pick<MessageDocument, "id" | "conversationId" | "createdAt">>)
+      : [];
+
+    const lastReadMessageByConversationId = new Map(
+      lastReadMessages.map((message) => [message.conversationId, message.createdAt] as const)
+    );
+
+    const unreadScope: Array<Record<string, unknown>> = [];
+    const conversationIdsWithoutCursor: string[] = [];
+
+    for (const conversationId of conversationIds) {
+      const threshold = lastReadMessageByConversationId.get(conversationId);
+      if (!threshold) {
+        conversationIdsWithoutCursor.push(conversationId);
+        continue;
+      }
+
+      unreadScope.push({
+        conversationId,
+        createdAt: { $gt: threshold }
+      });
+    }
+
+    if (conversationIdsWithoutCursor.length) {
+      unreadScope.push({ conversationId: { $in: conversationIdsWithoutCursor } });
+    }
+
+    if (!unreadScope.length) {
+      return new Map(conversationIds.map((conversationId) => [conversationId, 0] as const));
+    }
+
+    const rows = await MessageModel.aggregate<{ _id: string; count: number }>([
+      {
+        $match: {
+          senderId: { $ne: userId },
+          deletedAt: { $exists: false },
+          $or: unreadScope
+        }
+      },
+      {
+        $group: {
+          _id: "$conversationId",
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const counts = new Map<string, number>(
+      conversationIds.map((conversationId) => [conversationId, 0] as const)
+    );
+    for (const row of rows) {
+      counts.set(row._id, row.count);
+    }
+
+    return counts;
   }
 }
 
