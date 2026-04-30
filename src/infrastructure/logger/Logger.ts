@@ -1,42 +1,48 @@
-import { PinoLogger } from "@yzay-network/common/logger";
-
 export class Logger {
   constructor(private readonly context: string) {}
 
   info(message: string, meta?: unknown): void {
-    if (meta && typeof meta === "object") {
-      PinoLogger.info({ context: this.context, ...(meta as Record<string, unknown>) }, message);
-      return;
-    }
-
-    PinoLogger.info({ context: this.context, meta }, message);
+    this.write("INFO", message, meta);
   }
 
   warn(message: string, meta?: unknown): void {
-    if (meta instanceof Error) {
-      PinoLogger.warn(meta, `[${this.context}] ${message}`);
-      return;
-    }
-
-    if (meta && typeof meta === "object") {
-      PinoLogger.warn({ context: this.context, ...(meta as Record<string, unknown>) }, message);
-      return;
-    }
-
-    PinoLogger.warn({ context: this.context, meta }, message);
+    this.write("WARN", message, meta);
   }
 
   error(message: string, meta?: unknown): void {
+    this.write("ERROR", message, meta);
+  }
+
+  private write(level: "INFO" | "WARN" | "ERROR", message: string, meta?: unknown): void {
+    const timestamp = new Date().toISOString();
+    const suffix = meta === undefined ? "" : ` ${this.formatMeta(meta)}`;
+    const line = `[${timestamp}] ${level} [${this.context}] ${message}${suffix}`;
+
+    if (level === "ERROR") {
+      console.error(line);
+      return;
+    }
+
+    if (level === "WARN") {
+      console.warn(line);
+      return;
+    }
+
+    console.info(line);
+  }
+
+  private formatMeta(meta: unknown): string {
     if (meta instanceof Error) {
-      PinoLogger.error(meta, `[${this.context}] ${message}`);
-      return;
+      return JSON.stringify({
+        name: meta.name,
+        message: meta.message
+      });
     }
 
-    if (meta && typeof meta === "object") {
-      PinoLogger.error({ context: this.context, ...(meta as Record<string, unknown>) }, message);
-      return;
+    if (typeof meta === "object") {
+      return JSON.stringify(meta);
     }
 
-    PinoLogger.error({ context: this.context, meta }, message);
+    return JSON.stringify({ meta });
   }
 }

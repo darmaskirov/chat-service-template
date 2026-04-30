@@ -1,4 +1,4 @@
-import { UnauthorizedError } from "@yzay-network/common/errors";
+import { UnauthorizedError } from "#shared/errors/index.js";
 import jwt from "jsonwebtoken";
 
 import { IdentityAdapter } from "./IdentityAdapter.js";
@@ -6,7 +6,7 @@ import { SessionValidator } from "./SessionValidator.js";
 
 import { Actor } from "#shared/types/Actor.js";
 
-interface LegacyJwtPayload {
+interface TemplateJwtPayload {
   user?: {
     userId?: string;
     login?: string;
@@ -52,10 +52,10 @@ export class JwtIdentityAdapter implements IdentityAdapter {
       const payload = jwt.verify(token, this.jwtSecret, {
         issuer: this.jwtIssuer,
         audience: this.jwtAudience
-      }) as LegacyJwtPayload;
+      }) as TemplateJwtPayload;
 
       if (!payload.user?.userId || !payload.user.login || payload.user.sId === undefined) {
-        throw new UnauthorizedError("JWT payload does not contain legacy-compatible user data");
+        throw new UnauthorizedError("JWT payload does not contain the required user fields");
       }
 
       const userId = String(payload.user.userId);
@@ -64,7 +64,7 @@ export class JwtIdentityAdapter implements IdentityAdapter {
       if (this.sessionValidator) {
         const isValid = await this.sessionValidator.validateSession(token, userId, sessionIndex);
         if (!isValid) {
-          throw new UnauthorizedError("JWT session is not valid in legacy/core");
+          throw new UnauthorizedError("JWT session is not valid");
         }
       }
 

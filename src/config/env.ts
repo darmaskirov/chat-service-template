@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import * as dotenv from "dotenv";
 
 dotenv.config();
 
@@ -40,33 +40,12 @@ export const env = {
   port: readNumber("PORT", 4100),
   graphqlPath: read("GRAPHQL_PATH", "/graphql"),
   wsPath: read("WS_PATH", "/ws"),
-  mongoUri: read("MONGODB_URI", "mongodb://localhost:27017/yzay-network-chats"),
+  mongoUri: read("MONGODB_URI", "mongodb://localhost:27017/chat_service_template"),
   redisEnabled: readBoolean("REDIS_ENABLED", false),
   redisUrl: read("REDIS_URL", "redis://localhost:6379"),
-  redisChannelPrefix: read("REDIS_CHANNEL_PREFIX", "yzay-network-chats"),
+  redisChannelPrefix: read("REDIS_CHANNEL_PREFIX", "chat-service-template"),
   logLevel: read("LOG_LEVEL", "debug"),
-  authMode: read("AUTH_MODE", "stub"),
   jwtSecret: read("JWT_SECRET", "change-me"),
-  jwtAudience: read("JWT_AUDIENCE", "youzayou-client"),
-  jwtIssuer: read("JWT_ISSUER", "youzayoubackend-main"),
-  jwtPublicKey: process.env.JWT_PUBLIC_KEY ?? "",
-  legacyCoreBaseUrl: process.env.LEGACY_CORE_BASE_URL,
-  legacyCoreAuthToken: process.env.LEGACY_CORE_AUTH_TOKEN,
-  legacyCoreTimeoutMs: readNumber("LEGACY_CORE_TIMEOUT_MS", 3000),
-  legacyCoreStrictSocialChecks: readBoolean("LEGACY_CORE_STRICT_SOCIAL_CHECKS", false),
-  legacyCoreStrictProfileLookup: readBoolean("LEGACY_CORE_STRICT_PROFILE_LOOKUP", false),
-  legacyCoreStrictMediaLookup: readBoolean("LEGACY_CORE_STRICT_MEDIA_LOOKUP", false),
-  legacyCoreStrictSessionValidation: readBoolean("LEGACY_CORE_STRICT_SESSION_VALIDATION", false),
-  rabbitMqEnabled: readBoolean("RABBITMQ_ENABLED", false),
-  rabbitMqUrl: process.env.RABBITMQ_URL ?? "",
-  rabbitMqExchange: read("RABBITMQ_EXCHANGE", "chat.events"),
-  rabbitMqExchangeType: read("RABBITMQ_EXCHANGE_TYPE", "topic") as "direct" | "fanout" | "headers" | "topic",
-  rabbitMqRoutingKeyPrefix: process.env.RABBITMQ_ROUTING_KEY_PREFIX ?? "",
-  rabbitMqDurable: readBoolean("RABBITMQ_DURABLE", true),
-  grpcEnabled: readBoolean("GRPC_ENABLED", false),
-  grpcTarget: process.env.GRPC_TARGET ?? "",
-  grpcProtoPath: process.env.GRPC_PROTO_PATH ?? "",
-  grpcPackageName: process.env.GRPC_PACKAGE_NAME ?? "",
-  grpcServiceName: process.env.GRPC_SERVICE_NAME ?? "",
-  grpcMethodName: read("GRPC_METHOD_NAME", "NotifyChatEvent")
+  jwtAudience: read("JWT_AUDIENCE", "chat-template-client"),
+  jwtIssuer: read("JWT_ISSUER", "chat-template-service")
 };

@@ -1,6 +1,6 @@
-import http from "http";
+import * as http from "http";
 
-import { BaseError } from "@yzay-network/common/errors";
+import { BaseError } from "#shared/errors/index.js";
 import WebSocket, { WebSocketServer } from "ws";
 
 import { ChatWsCommandHandler } from "#application/ws/ChatWsCommandHandler.js";

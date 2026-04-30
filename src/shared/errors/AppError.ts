@@ -1,4 +1,4 @@
-import { BaseError } from "@yzay-network/common/errors";
+import { BaseError } from "#shared/errors/index.js";
 
 export class AppError extends BaseError {
   constructor(message: string, code = "APP_ERROR", statusCode = 500) {

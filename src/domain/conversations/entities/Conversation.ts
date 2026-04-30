@@ -1,11 +1,8 @@
 export type ConversationKind = "private" | "group";
-export type ConversationSourceType = "native" | "publication";
+export type ConversationSourceType = "native";
 
 export interface ConversationSource {
   type: ConversationSourceType;
-  sourceId?: string;
-  transitionedAt?: string;
-  transitionedBy?: string;
 }
 
 export interface Conversation {

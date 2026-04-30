@@ -1,4 +1,4 @@
-import { ValidationError } from "@yzay-network/common/errors";
+import { ValidationError } from "#shared/errors/index.js";
 
 import { MediaAdapter, MediaAttachment, MediaUploadRequest, MediaUploadTicket } from "./MediaAdapter.js";
 
@@ -25,7 +25,7 @@ export class MediaAdapterStub implements MediaAdapter {
       });
     }
 
-    // TODO: Resolve media ids against legacy upload/media infrastructure.
+    // TODO: Resolve attachment metadata against your storage layer.
     return [...uniqueById.values()];
   }
 

@@ -1,4 +1,4 @@
-import { NotFoundError, PermissionError, ValidationError } from "@yzay-network/common/errors";
+import { NotFoundError, PermissionError, ValidationError } from "#shared/errors/index.js";
 
 import { MessageRepository } from "../../messages/repositories/MessageRepository.js";
 import { ReadStateRepository } from "../../read-state/repositories/ReadStateRepository.js";
@@ -12,12 +12,8 @@ import {
   DeleteConversationResult,
   GroupMembershipMutationResult
 } from "#domain/conversations/contracts/ConversationDtos.js";
-import { PublicationAdapter } from "#domain/ports/PublicationAdapter.js";
 import { SocialGraphAdapter } from "#domain/ports/SocialGraphAdapter.js";
 import { UserProfileAdapter } from "#domain/ports/UserProfileAdapter.js";
-import {
-  publicationPolicyContract
-} from "#shared/contracts/PublicationPolicyContract.js";
 import { Actor } from "#shared/types/Actor.js";
 import { nowIso } from "#shared/utils/date.js";
 import { createId } from "#shared/utils/id.js";
@@ -29,52 +25,20 @@ export class ConversationService {
     private readonly readStateRepository: ReadStateRepository,
     private readonly messageRepository: MessageRepository,
     private readonly socialGraphAdapter: SocialGraphAdapter,
-    private readonly userProfileAdapter: UserProfileAdapter,
-    private readonly publicationAdapter: PublicationAdapter
+    private readonly userProfileAdapter: UserProfileAdapter
   ) {}
 
   async listForActor(actor: Actor): Promise<ConversationSummary[]> {
     const memberships = await this.memberRepository.listByActorId(actor.userId);
     const visibleMemberships = memberships.filter((membership) => !membership.hiddenAt);
-    const membershipConversationIds = new Set(
-      visibleMemberships.map((membership) => membership.conversationId)
-    );
+    const readableConversationIds = visibleMemberships.map((membership) => membership.conversationId);
     const lastReadMessageIdByConversationId = Object.fromEntries(
       visibleMemberships.map((membership) => [
         membership.conversationId,
         membership.lastReadMessageId ?? null
       ])
     );
-    const membershipConversations = await this.conversationRepository.listByIds(
-      visibleMemberships.map((membership) => membership.conversationId)
-    );
-    const publicationBoundConversations = await this.conversationRepository.listPublicationBound();
-    const conversations = this.dedupeConversations([
-      ...membershipConversations,
-      ...publicationBoundConversations
-    ]);
-    const publicationPolicyCache = new Map<
-      string,
-      Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>
-    >();
-    const readableConversations = (
-      await Promise.all(
-        conversations.map(async (conversation) => {
-          try {
-            await this.assertPublicationReadableForListing(
-              conversation,
-              actor,
-              membershipConversationIds.has(conversation.id),
-              publicationPolicyCache
-            );
-            return conversation;
-          } catch {
-            return null;
-          }
-        })
-      )
-    ).filter((conversation): conversation is Conversation => Boolean(conversation));
-    const readableConversationIds = readableConversations.map((conversation) => conversation.id);
+    const conversations = await this.conversationRepository.listByIds(readableConversationIds);
     const membersByConversationId = this.groupMembersByConversationId(
       await this.memberRepository.listByConversationIds(readableConversationIds)
     );
@@ -84,7 +48,7 @@ export class ConversationService {
       lastReadMessageIdByConversationId
     );
     const peerIds = [...new Set(
-      readableConversations
+      conversations
         .filter((conversation) => conversation.type === "private")
         .map((conversation) =>
           membersByConversationId
@@ -99,7 +63,7 @@ export class ConversationService {
         profile
       ] as const)
     );
-    const summaries = readableConversations.map((conversation) =>
+    const summaries = conversations.map((conversation) =>
       this.buildSummaryFromListingContext(
         conversation,
         actor,
@@ -215,15 +179,13 @@ export class ConversationService {
 
     await this.conversationRepository.save(conversation);
     await this.memberRepository.saveMany(
-      uniqueMembers.map(
-        (memberId) => ({
-          id: createId("member"),
-          conversationId: conversation.id,
-          userId: memberId,
-          role: memberId === actor.userId ? "owner" : "member",
-          joinedAt: timestamp
-        })
-      )
+      uniqueMembers.map((memberId) => ({
+        id: createId("member"),
+        conversationId: conversation.id,
+        userId: memberId,
+        role: memberId === actor.userId ? "owner" : "member",
+        joinedAt: timestamp
+      }))
     );
 
     return conversation;
@@ -231,8 +193,7 @@ export class ConversationService {
 
   async updateGroupConversation(actor: Actor, conversationId: string, title: string): Promise<Conversation> {
     const conversation = await this.requireConversation(conversationId);
-    const actorMember = await this.requireGroupOwner(conversation, actor.userId);
-    void actorMember;
+    await this.requireGroupOwner(conversation, actor.userId);
 
     const normalizedTitle = title.trim();
     if (!normalizedTitle) {
@@ -243,42 +204,6 @@ export class ConversationService {
     conversation.updatedAt = nowIso();
     await this.conversationRepository.save(conversation);
 
-    return conversation;
-  }
-
-  async transitionConversationToPublication(
-    actor: Actor,
-    conversationId: string,
-    publicationId: string
-  ): Promise<Conversation> {
-    const conversation = await this.requireConversation(conversationId);
-    await this.requireGroupOwner(conversation, actor.userId);
-
-    if (!publicationId.trim()) {
-      throw new ValidationError("publicationId is required");
-    }
-
-    if (conversation.source.type === "publication") {
-      throw new ValidationError("conversation is already bound to a publication");
-    }
-
-    await this.publicationAdapter.assertCanTransitionConversationToPublication({
-      actorId: actor.userId,
-      conversationId: conversation.id,
-      publicationId: publicationId.trim()
-    });
-
-    conversation.source = {
-      type: "publication",
-      sourceId: publicationId.trim(),
-      transitionedAt: nowIso(),
-      transitionedBy: actor.userId
-    };
-    conversation.updatedAt = nowIso();
-    await this.conversationRepository.save(conversation);
-
-    // TODO: enforce publication conversation policy in messages/send/read/ws join once
-    // legacy/core publication contracts are finalized.
     return conversation;
   }
 
@@ -373,19 +298,12 @@ export class ConversationService {
 
   async assertConversationReadable(conversationIdOrConversation: string | Conversation, actor: Actor): Promise<void> {
     const conversation = await this.resolveConversation(conversationIdOrConversation);
-    const isActiveMember = await this.memberRepository.isActiveMember(conversation.id, actor.userId);
-    if (isActiveMember) {
-      await this.assertPublicationPolicy(conversation, actor, "read", true);
-      return;
-    }
-
-    await this.assertPublicationPolicy(conversation, actor, "read", false);
+    await this.assertConversationMember(conversation.id, actor);
   }
 
   async assertConversationWritable(conversationIdOrConversation: string | Conversation, actor: Actor): Promise<void> {
     const conversation = await this.resolveConversation(conversationIdOrConversation);
     await this.assertConversationMember(conversation.id, actor);
-    await this.assertPublicationPolicy(conversation, actor, "post", true);
   }
 
   async deleteConversation(actor: Actor, conversationId: string): Promise<DeleteConversationResult> {
@@ -438,116 +356,6 @@ export class ConversationService {
     }
 
     return member;
-  }
-
-  private async assertPublicationPolicy(
-    conversation: Conversation,
-    actor: Actor,
-    operation: "read" | "post"
-    ,
-    isMember: boolean
-  ): Promise<void> {
-    if (conversation.source.type !== "publication") {
-      if (!isMember) {
-        throw new PermissionError("actor is not a conversation member");
-      }
-
-      return;
-    }
-
-    const publicationId = conversation.source.sourceId;
-    if (!publicationId) {
-      throw new ValidationError("publication-bound conversation is missing sourceId");
-    }
-
-    const policy = await this.publicationAdapter.getPublicationConversationPolicy(publicationId);
-    this.assertPublicationPolicyWithResolvedPolicy(actor, operation, isMember, policy);
-  }
-
-  private async assertPublicationReadableForListing(
-    conversation: Conversation,
-    actor: Actor,
-    isMember: boolean,
-    policyCache: Map<string, Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>>
-  ): Promise<void> {
-    if (conversation.source.type !== "publication") {
-      if (!isMember) {
-        throw new PermissionError("actor is not a conversation member");
-      }
-
-      return;
-    }
-
-    const publicationId = conversation.source.sourceId;
-    if (!publicationId) {
-      throw new ValidationError("publication-bound conversation is missing sourceId");
-    }
-
-    let policy = policyCache.get(publicationId);
-    if (policy === undefined) {
-      policy = await this.publicationAdapter.getPublicationConversationPolicy(publicationId);
-      policyCache.set(publicationId, policy);
-    }
-
-    this.assertPublicationPolicyWithResolvedPolicy(actor, "read", isMember, policy);
-  }
-
-  private assertPublicationPolicyWithResolvedPolicy(
-    actor: Actor,
-    operation: "read" | "post",
-    isMember: boolean,
-    policy: Awaited<ReturnType<PublicationAdapter["getPublicationConversationPolicy"]>>
-  ): void {
-    if (!policy) {
-      throw new PermissionError("publication policy is unavailable for the conversation");
-    }
-
-    const runtimeRule = publicationPolicyContract.runtimeRules[operation];
-    if (runtimeRule.deniesWhenArchived && policy.isArchived) {
-      throw new PermissionError("publication conversation is archived");
-    }
-
-    if (policy.access === "disabled") {
-      throw new PermissionError("publication conversation is disabled");
-    }
-
-    if (operation === "read" && !policy.canRead) {
-      throw new PermissionError("publication conversation read is denied");
-    }
-
-    if (operation === "post" && !policy.canPost) {
-      throw new PermissionError("publication conversation posting is denied");
-    }
-
-    if (isMember) {
-      return;
-    }
-
-    if (runtimeRule.requiresMembership) {
-      throw new PermissionError("actor is not a conversation member");
-    }
-
-    const isAudienceMember =
-      runtimeRule.allowsAudienceExpansion &&
-      policy.access === "publication_audience" &&
-      Boolean(policy.audienceUserIds?.includes(actor.userId));
-    const isPublicRead =
-      operation === "read" &&
-      runtimeRule.allowsPublicRead &&
-      policy.access === "public_read";
-
-    if (!isAudienceMember && !isPublicRead) {
-      throw new PermissionError("actor is not allowed by publication audience policy");
-    }
-  }
-
-  private dedupeConversations(conversations: Conversation[]): Conversation[] {
-    const unique = new Map<string, Conversation>();
-    for (const conversation of conversations) {
-      unique.set(conversation.id, conversation);
-    }
-
-    return [...unique.values()];
   }
 
   private groupMembersByConversationId(
@@ -607,10 +415,7 @@ export class ConversationService {
       membersCount: members.length,
       peer,
       source: {
-        type: conversation.source.type,
-        sourceId: conversation.source.sourceId,
-        transitionedAt: conversation.source.transitionedAt,
-        transitionedBy: conversation.source.transitionedBy
+        type: "native"
       }
     };
   }
@@ -654,10 +459,7 @@ export class ConversationService {
       membersCount: members.length,
       peer,
       source: {
-        type: conversation.source.type,
-        sourceId: conversation.source.sourceId,
-        transitionedAt: conversation.source.transitionedAt,
-        transitionedBy: conversation.source.transitionedBy
+        type: "native"
       }
     };
   }

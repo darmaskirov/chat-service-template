@@ -1,4 +1,4 @@
-import { PermissionError } from "@yzay-network/common/errors";
+import { PermissionError } from "#shared/errors/index.js";
 
 export class SocialAccessDeniedError extends PermissionError {
   constructor(message = "Social graph denied the requested action") {

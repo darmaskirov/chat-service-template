@@ -1,4 +1,4 @@
-import { IdentityAdapter } from "#integrations/auth/IdentityAdapter.js";
+import { IdentityAdapter } from "#adapters/auth/IdentityAdapter.js";
 import { Actor } from "#shared/types/Actor.js";
 
 export interface RequestLike {
@@ -20,11 +20,6 @@ export interface GraphQLServiceRegistry {
     createGroupConversation(actor: Actor, title: string, memberIds: string[]): Promise<unknown>;
     updateGroupConversation(actor: Actor, conversationId: string, title: string): Promise<unknown>;
     deleteConversation(actor: Actor, conversationId: string): Promise<unknown>;
-    transitionConversationToPublication(
-      actor: Actor,
-      conversationId: string,
-      publicationId: string
-    ): Promise<unknown>;
     leaveGroupConversation(actor: Actor, conversationId: string): Promise<unknown>;
     removeGroupMember(actor: Actor, conversationId: string, targetUserId: string): Promise<unknown>;
     getConversation(conversationId: string, actor: Actor): Promise<unknown>;

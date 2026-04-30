@@ -4,8 +4,8 @@ require("dotenv").config();
 const jwt = require("jsonwebtoken");
 
 const secret = process.env.JWT_SECRET || "change-me";
-const issuer = process.env.JWT_ISSUER || "youzayoubackend-main";
-const audience = process.env.JWT_AUDIENCE || "youzayou-client";
+const issuer = process.env.JWT_ISSUER || "chat-template-service";
+const audience = process.env.JWT_AUDIENCE || "chat-template-client";
 
 function sign(userId, login, sId) {
   return jwt.sign(

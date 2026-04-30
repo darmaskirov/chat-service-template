@@ -1,4 +1,4 @@
-import { BaseMongoRepository } from "@yzay-network/common/mongo";
+import { BaseMongoRepository } from "#infra/db/MongoRepositoryBase.js";
 import mongoose, { type ClientSession } from "mongoose";
 
 import { TransactionContext } from "#shared/persistence/TransactionContext.js";

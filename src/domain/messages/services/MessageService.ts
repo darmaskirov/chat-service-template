@@ -1,4 +1,4 @@
-import { NotFoundError, ValidationError } from "@yzay-network/common/errors";
+import { NotFoundError, ValidationError } from "#shared/errors/index.js";
 
 import { Conversation } from "../../conversations/entities/Conversation.js";
 import { ConversationMemberRepository } from "../../conversations/repositories/ConversationMemberRepository.js";

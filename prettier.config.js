@@ -1,3 +1,5 @@
-import basePrettierConfig from '@yzay-network/common/prettier-config';
-
-export default basePrettierConfig;
+export default {
+  semi: true,
+  singleQuote: false,
+  trailingComma: "none"
+};

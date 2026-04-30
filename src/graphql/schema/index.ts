@@ -17,9 +17,6 @@ export const typeDefs = `
 
   type ConversationSource {
     type: String!
-    sourceId: ID
-    transitionedAt: String
-    transitionedBy: ID
   }
 
   type Conversation {
@@ -138,11 +135,6 @@ export const typeDefs = `
     title: String!
   }
 
-  input TransitionConversationToPublicationInput {
-    conversationId: ID!
-    publicationId: ID!
-  }
-
   type Query {
     conversations: [Conversation!]!
     conversation(id: ID!): Conversation
@@ -155,9 +147,6 @@ export const typeDefs = `
     createGroupConversation(input: CreateGroupConversationInput!): Conversation!
     updateGroupConversation(input: UpdateGroupConversationInput!): Conversation!
     deleteConversation(conversationId: ID!): DeleteConversationResult!
-    transitionConversationToPublication(
-      input: TransitionConversationToPublicationInput!
-    ): Conversation!
     leaveGroupConversation(conversationId: ID!): GroupMembershipMutationResult!
     removeGroupMember(conversationId: ID!, targetUserId: ID!): GroupMembershipMutationResult!
     addMessageReaction(input: MessageReactionInput!): MessageReaction!

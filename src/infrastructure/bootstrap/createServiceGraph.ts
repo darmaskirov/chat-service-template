@@ -13,28 +13,27 @@ import {
   MongoReadStateRepository
 } from "#infra/db/MongoChatRepositories.js";
 import { MongoChatTransactionManager } from "#infra/db/MongoChatTransactionManager.js";
-import { LegacyCoreClient } from "#integrations/legacy/LegacyCoreClient.js";
-import { LegacyMediaAdapter } from "#integrations/media/MediaAdapter.legacy.js";
-import { LegacyNotificationAdapter } from "#integrations/notifications/NotificationAdapter.legacy.js";
-import { LegacyPublicationAdapter } from "#integrations/publications/PublicationAdapter.legacy.js";
-import { LegacySocialGraphAdapter } from "#integrations/social/SocialGraphAdapter.legacy.js";
-import { LegacyUserProfileAdapter } from "#integrations/users/UserProfileAdapter.legacy.js";
+import { MediaAdapter } from "#domain/ports/MediaAdapter.js";
+import { NotificationAdapter } from "#domain/ports/NotificationAdapter.js";
+import { SocialGraphAdapter } from "#domain/ports/SocialGraphAdapter.js";
+import { UserProfileAdapter } from "#domain/ports/UserProfileAdapter.js";
+import { MediaAdapterStub } from "#adapters/media/MediaAdapter.stub.js";
+import { NotificationAdapterStub } from "#adapters/notifications/NotificationAdapter.stub.js";
+import { SocialGraphAdapterStub } from "#adapters/social/SocialGraphAdapter.stub.js";
+import { UserProfileAdapterStub } from "#adapters/users/UserProfileAdapter.stub.js";
 
 export interface ServiceGraph {
   conversationService: ConversationService;
   messageService: MessageService;
   reactionService: ReactionService;
   readStateService: ReadStateService;
-  mediaAdapter: LegacyMediaAdapter;
-  notificationAdapter: LegacyNotificationAdapter;
-  publicationAdapter: LegacyPublicationAdapter;
-  socialGraphAdapter: LegacySocialGraphAdapter;
-  userProfileAdapter: LegacyUserProfileAdapter;
-  legacyCoreClient: LegacyCoreClient;
+  mediaAdapter: MediaAdapter;
+  notificationAdapter: NotificationAdapter;
+  socialGraphAdapter: SocialGraphAdapter;
+  userProfileAdapter: UserProfileAdapter;
 }
 
 export function createServiceGraph(
-  appEnv: typeof import("#config/env.js").env,
   mongo: MongoConnection,
   eventBus: EventBus
 ): ServiceGraph {
@@ -45,20 +44,10 @@ export function createServiceGraph(
   const readStateRepository = new MongoReadStateRepository(mongo.connection);
   const transactionManager = new MongoChatTransactionManager(mongo.connection);
 
-  const legacyCoreClient = new LegacyCoreClient({
-    baseUrl: appEnv.legacyCoreBaseUrl,
-    authToken: appEnv.legacyCoreAuthToken,
-    timeoutMs: appEnv.legacyCoreTimeoutMs,
-    strictSocialChecks: appEnv.legacyCoreStrictSocialChecks,
-    strictProfileLookup: appEnv.legacyCoreStrictProfileLookup,
-    strictMediaLookup: appEnv.legacyCoreStrictMediaLookup,
-    strictSessionValidation: appEnv.legacyCoreStrictSessionValidation
-  });
-  const userProfileAdapter = new LegacyUserProfileAdapter(legacyCoreClient);
-  const socialGraphAdapter = new LegacySocialGraphAdapter(legacyCoreClient);
-  const publicationAdapter = new LegacyPublicationAdapter(legacyCoreClient);
-  const notificationAdapter = new LegacyNotificationAdapter(legacyCoreClient);
-  const mediaAdapter = new LegacyMediaAdapter(legacyCoreClient);
+  const userProfileAdapter = new UserProfileAdapterStub();
+  const socialGraphAdapter = new SocialGraphAdapterStub();
+  const notificationAdapter = new NotificationAdapterStub();
+  const mediaAdapter = new MediaAdapterStub();
 
   const conversationService = new ConversationService(
     conversationRepository,
@@ -66,8 +55,7 @@ export function createServiceGraph(
     readStateRepository,
     messageRepository,
     socialGraphAdapter,
-    userProfileAdapter,
-    publicationAdapter
+    userProfileAdapter
   );
 
   const messageService = new MessageService(
@@ -106,9 +94,7 @@ export function createServiceGraph(
     readStateService,
     mediaAdapter,
     notificationAdapter,
-    publicationAdapter,
     socialGraphAdapter,
-    userProfileAdapter,
-    legacyCoreClient
+    userProfileAdapter
   };
 }

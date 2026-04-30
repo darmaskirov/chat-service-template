@@ -6,10 +6,7 @@ export interface ConversationPeerSummary {
 }
 
 export interface ConversationSourceSummary {
-  type: "native" | "publication";
-  sourceId?: string;
-  transitionedAt?: string;
-  transitionedBy?: string;
+  type: "native";
 }
 
 export interface ConversationSummary {

@@ -1,4 +1,4 @@
-import { ValidationError } from "@yzay-network/common/errors";
+import { ValidationError } from "#shared/errors/index.js";
 
 import { ConversationMemberRepository } from "../../conversations/repositories/ConversationMemberRepository.js";
 import { ConversationService } from "../../conversations/services/ConversationService.js";

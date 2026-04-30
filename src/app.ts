@@ -1,9 +1,9 @@
-import http from "http";
+import * as http from "http";
 
 import { ApolloServer } from "@apollo/server";
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import { expressMiddleware } from "@as-integrations/express5";
-import { apolloErrorsAdapter } from "@yzay-network/common/errors";
+import { apolloErrorsAdapter } from "#shared/errors/index.js";
 import cors from "cors";
 import express from "express";
 import type { GraphQLFormattedError } from "graphql";
@@ -15,13 +15,8 @@ import { typeDefs } from "#graphql/schema/index.js";
 import { createServiceGraph } from "#infra/bootstrap/createServiceGraph.js";
 import { MongoConnection } from "#infra/db/MongoConnection.js";
 import { RedisPubSubClient } from "#infra/redis/RedisPubSubClient.js";
-import { JwtIdentityAdapter } from "#integrations/auth/IdentityAdapter.jwt.js";
-import { InMemoryEventBusStub } from "#integrations/events/EventBus.stub.js";
-import { ExternalEventDeliverySubscriber } from "#integrations/events/ExternalEventDeliverySubscriber.js";
-import { AmqpRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.amqp.js";
-import { DisabledRabbitMqPublisher } from "#integrations/messaging/RabbitMqPublisher.disabled.js";
-import { ProtoGrpcBridge } from "#integrations/rpc/GrpcBridge.client.js";
-import { DisabledGrpcBridge } from "#integrations/rpc/GrpcBridge.disabled.js";
+import { JwtIdentityAdapter } from "#adapters/auth/IdentityAdapter.jwt.js";
+import { InMemoryEventBusStub } from "#adapters/events/EventBus.stub.js";
 import { ChatWsCommandHandler } from "#application/ws/ChatWsCommandHandler.js";
 import { ChatDomainEventSubscriber } from "#ws/ChatDomainEventSubscriber.js";
 import { ChatEventBroadcaster } from "#ws/ChatEventBroadcaster.js";
@@ -67,39 +62,13 @@ export async function createApplication(
     messageService,
     reactionService,
     readStateService,
-    mediaAdapter,
-    legacyCoreClient
-  } = createServiceGraph(appEnv, mongo, eventBus);
+    mediaAdapter
+  } = createServiceGraph(mongo, eventBus);
   const authenticatedIdentityAdapter = new JwtIdentityAdapter(
     appEnv.jwtSecret,
     appEnv.jwtIssuer,
-    appEnv.jwtAudience,
-    legacyCoreClient
+    appEnv.jwtAudience
   );
-  const rabbitMqPublisher =
-    appEnv.rabbitMqEnabled && appEnv.rabbitMqUrl
-      ? new AmqpRabbitMqPublisher({
-          url: appEnv.rabbitMqUrl,
-          exchange: appEnv.rabbitMqExchange,
-          exchangeType: appEnv.rabbitMqExchangeType,
-          routingKeyPrefix: appEnv.rabbitMqRoutingKeyPrefix || undefined,
-          durable: appEnv.rabbitMqDurable
-        })
-      : new DisabledRabbitMqPublisher();
-  const grpcBridge =
-    appEnv.grpcEnabled &&
-    appEnv.grpcTarget &&
-    appEnv.grpcProtoPath &&
-    appEnv.grpcPackageName &&
-    appEnv.grpcServiceName
-      ? new ProtoGrpcBridge({
-          target: appEnv.grpcTarget,
-          protoPath: appEnv.grpcProtoPath,
-          packageName: appEnv.grpcPackageName,
-          serviceName: appEnv.grpcServiceName,
-          methodName: appEnv.grpcMethodName
-        })
-      : new DisabledGrpcBridge();
   const roomRegistry = new ConversationRoomRegistry();
   const serializer = new EventSerializer();
   const distributedRoomEvents = new RedisRoomEventBridge(
@@ -127,8 +96,6 @@ export async function createApplication(
     },
     readStateService
   });
-
-  new ExternalEventDeliverySubscriber(eventBus, rabbitMqPublisher, grpcBridge).start();
 
   const apolloServer = new ApolloServer({
     typeDefs,
@@ -163,7 +130,7 @@ export async function createApplication(
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",
-      service: "yzay-network-chats",
+      service: "chat-service-template",
       graphqlPath: appEnv.graphqlPath,
       wsPath: appEnv.wsPath
     });
@@ -184,8 +151,6 @@ export async function createApplication(
     httpServer,
     apolloServer,
     async shutdown(): Promise<void> {
-      await rabbitMqPublisher.shutdown?.();
-      await grpcBridge.shutdown?.();
       await redis.disconnect();
       await mongo.disconnect();
     }

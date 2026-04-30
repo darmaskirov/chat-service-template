@@ -1,7 +1,7 @@
 services:
   mongo:
     image: mongo:7
-    container_name: yzay-network-chats-smoke-mongo
+    container_name: chat-service-template-smoke-mongo
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     ports:
       - "27018:27017"
@@ -39,7 +39,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: yzay-network-chats-smoke-redis
+    container_name: chat-service-template-smoke-redis
     ports:
       - "6380:6379"
     restart: unless-stopped

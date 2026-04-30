@@ -7,12 +7,9 @@ export const conversationSchema = new Schema(
     source: {
       type: {
         type: String,
-        enum: ["native", "publication"],
+        enum: ["native"],
         default: "native"
-      },
-      sourceId: { type: String },
-      transitionedAt: { type: Date },
-      transitionedBy: { type: String }
+      }
     },
     createdBy: { type: String, required: true, index: true },
     createdAt: { type: Date, required: true },

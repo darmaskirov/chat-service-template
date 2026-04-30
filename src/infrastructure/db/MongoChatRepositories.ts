@@ -1,4 +1,4 @@
-import { BaseMongoRepository, type MongoosePersistence } from "@yzay-network/common/mongo";
+import { BaseMongoRepository, type MongoosePersistence } from "#infra/db/MongoRepositoryBase.js";
 import mongoose, { type ClientSession } from "mongoose";
 
 import {
@@ -50,10 +50,7 @@ function toObjectId(id: string): mongoose.Types.ObjectId {
 
 function toConversation(document: ConversationDocument): Conversation {
   const source: ConversationSource = {
-    type: document.source?.type ?? "native",
-    sourceId: document.source?.sourceId ?? undefined,
-    transitionedAt: toIso(document.source?.transitionedAt),
-    transitionedBy: document.source?.transitionedBy ?? undefined
+    type: "native"
   };
 
   return {
@@ -133,16 +130,6 @@ export class MongoConversationRepository
     return documents.map(toConversation);
   }
 
-  async listPublicationBound(): Promise<Conversation[]> {
-    const documents = (await ConversationModel.find({
-      "source.type": "publication"
-    })
-      .sort({ lastMessageAt: -1, updatedAt: -1 })
-      .lean()) as unknown as ConversationDocument[];
-
-    return documents.map(toConversation);
-  }
-
   async save(conversation: Conversation, context?: TransactionContext): Promise<Conversation> {
     await ConversationModel.updateOne(
       { _id: toObjectId(conversation.id) },
@@ -151,12 +138,7 @@ export class MongoConversationRepository
           type: conversation.type,
           title: conversation.title,
           source: {
-            type: conversation.source.type,
-            sourceId: conversation.source.sourceId,
-            transitionedAt: conversation.source.transitionedAt
-              ? new Date(conversation.source.transitionedAt)
-              : undefined,
-            transitionedBy: conversation.source.transitionedBy
+            type: "native"
           },
           createdBy: conversation.createdBy,
           createdAt: new Date(conversation.createdAt),

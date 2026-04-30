@@ -1,18 +1,25 @@
 {
-  "extends": "@yzay-network/common/tsconfig",
   "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
     "baseUrl": ".",
     "outDir": "dist",
     "rootDir": "src",
     "declaration": false,
     "verbatimModuleSyntax": false,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+    "strict": true,
     "paths": {
       "#application/*": ["src/application/*"],
       "#config/*": ["src/config/*"],
       "#domain/*": ["src/domain/*"],
       "#graphql/*": ["src/graphql/*"],
       "#infra/*": ["src/infrastructure/*"],
-      "#integrations/*": ["src/infrastructure/integrations/*"],
+      "#adapters/*": ["src/infrastructure/adapters/*"],
       "#shared/*": ["src/shared/*"],
       "#ws/*": ["src/ws/*"]
     }

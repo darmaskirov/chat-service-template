@@ -1,4 +1,4 @@
-import { UnauthorizedError } from "@yzay-network/common/errors";
+import { UnauthorizedError } from "#shared/errors/index.js";
 
 import { GraphQLContext } from "../context/GraphQLContext.js";
 
@@ -98,22 +98,6 @@ export const resolvers = {
     ) => {
       const actor = requireActor(context);
       return context.services.conversationService.deleteConversation(actor, args.conversationId);
-    },
-    transitionConversationToPublication: async (
-      _: unknown,
-      args: { input: { conversationId: string; publicationId: string } },
-      context: GraphQLContext
-    ) => {
-      const actor = requireActor(context);
-      const updated = await context.services.conversationService.transitionConversationToPublication(
-        actor,
-        args.input.conversationId,
-        args.input.publicationId
-      );
-      return context.services.conversationService.getConversationMutationView(
-        (updated as { id: string }).id,
-        actor
-      );
     },
     leaveGroupConversation: async (
       _: unknown,
